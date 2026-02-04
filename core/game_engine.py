@@ -3,7 +3,10 @@
 import logging
 from pathlib import Path
 import random
-from typing import Any
+from typing import TYPE_CHECKING, Any
+
+if TYPE_CHECKING:
+    from game_protocol import GameProtocol
 
 import pygame
 
@@ -283,16 +286,11 @@ class GameEngine:
         self.spesa_last_sel: int = 0
 
         all_recipes = list(RECIPES.keys())
-        self.learned_recipes: set = set(random.sample(all_recipes, min(2, len(all_recipes))))
+        self.learned_recipes: set[str] = set(random.sample(all_recipes, min(2, len(all_recipes))))
 
         self.lottery_input_buffer: str = ""
         self.lottery_input_mode: bool = False
         self.lottery_current_selection: int = 0
-
-        self.tv_cooking_show_today_shown: bool = False
-
-        self.paused = False
-        self.pause_sel: int = 0
 
         self._load_persistent()
         # seed storage if empty (time initialized above)
@@ -334,6 +332,7 @@ class GameEngine:
             from handlers.news_handler import NewsHandler
             from models.gym import GymSystem
             from models.hospital import HospitalSystem
+            from systems.affari_tuoi import AffariTuoiSystem
             from systems.delivery import DeliverySystem
             from systems.events import EventsSystem
             from systems.health import HealthSystem
@@ -355,6 +354,7 @@ class GameEngine:
             self.gym_system = GymSystem(game=self)
             self.hospital_system = HospitalSystem(game=self)
             self.npc_system = NPCSystem(self)
+            self.affari_tuoi_system = AffariTuoiSystem(game=self)
 
             # Social and dialogue
             self.social_system = SocialSystem()
@@ -374,7 +374,7 @@ class GameEngine:
 
     def load_assets(self) -> None:
         """Load images via ResourceManager and compute spawn rects that depend on sizes."""
-        self.assets: dict[str, pygame.Surface] = {}
+        self.assets: dict[str, pygame.Surface | None] = {}
         try:
             self.assets["federica_front"] = self.rm.load_image("federica_front.png", scale=0.12)
             self.assets["federica_left"] = self.rm.load_image("federica_left.png", scale=0.12)

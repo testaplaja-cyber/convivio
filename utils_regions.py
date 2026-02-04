@@ -1,6 +1,7 @@
 """Character utility functions for region assignment and dialogue variation."""
 
 import random
+from typing import TYPE_CHECKING
 
 from data_regions import (
     DIALOGUE_VARIANTS_BY_REGION,
@@ -8,6 +9,9 @@ from data_regions import (
     REGION_FREQUENCY_MILANO,
     REGION_PROFILES,
 )
+
+if TYPE_CHECKING:
+    from models.meta import Character
 
 
 def get_random_region(distribution: dict[str, float] | None = None) -> str:

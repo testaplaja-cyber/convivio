@@ -11,7 +11,7 @@ from models.intents import Intent, IntentType
 from utils import weighted_choice
 
 if TYPE_CHECKING:
-    from main import Game
+    from game_protocol import GameProtocol
 
 
 class WeatherSystem:
@@ -25,7 +25,7 @@ class WeatherSystem:
     PHASE 7B: Migrated to Intent pattern - emits WEATHER_CHANGE Intent.
     """
 
-    def __init__(self, game: "Game") -> None:
+    def __init__(self, game: "GameProtocol") -> None:
         """Inizializza il sistema meteo con riferimento al gioco.
 
         Args:
@@ -33,7 +33,7 @@ class WeatherSystem:
         """
         self.game = game
 
-    def update(self, state: "Game", dt: float) -> list[Intent]:
+    def update(self, state: "GameProtocol", dt: float) -> list[Intent]:
         """Aggiorna il meteo in base al tempo di gioco.
 
         NEW (Phase 7B): Returns Intent instead of mutating state directly.
@@ -111,8 +111,10 @@ class WeatherSystem:
                 # Mutate game weather state directly for compatibility
                 if hasattr(self.game, "weather"):
                     try:
-                        self.game.weather.kind = new_weather
-                        self.game.weather.next_change_game_min = next_change
+                        if isinstance(new_weather, str):
+                            self.game.weather.kind = new_weather
+                        if isinstance(next_change, (int, float)):
+                            self.game.weather.next_change_game_min = float(next_change)
                     except Exception as e2:
                         try:
                             logger.exception(

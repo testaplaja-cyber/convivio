@@ -1,6 +1,8 @@
 """Models package: character, game state, game events, meta (levels), intents, and utils."""
 
 # Intent pattern
+from models.intents import Intent, IntentType
+
 # Character models
 from models.character import MILANO, Archetypes, Federica, Item, Needs, Spirit
 
@@ -22,9 +24,6 @@ from models.game_events import Choice, DeliveryState, Dialogue, EventContext, Ga
 from models.game_state import (
     BankState,
     BunduState,
-    CharacterState,
-    EnvironmentState,
-    FoodStorageState,
     HouseState,
     LotteryState,
     NewsState,
@@ -33,7 +32,6 @@ from models.game_state import (
     TimedEffect,
     TimeState,
 )
-from models.intents import Intent, IntentType
 
 # Meta (level/character progression) models
 from models.meta import LEVELS, Character, Level
@@ -55,6 +53,9 @@ from models.utils import (
 )
 
 __all__ = [
+    # Intent pattern
+    "Intent",
+    "IntentType",
     # Character
     "MILANO",
     "Spirit",

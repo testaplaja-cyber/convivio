@@ -264,7 +264,7 @@ PROTAGONIST_LEVEL_10 = Character(
 )
 
 # Coinquilini per ogni livello
-ROOMMATES_LEVEL_1 = []
+ROOMMATES_LEVEL_1: list[Character] = []
 
 ROOMMATES_LEVEL_2 = [
     Character(

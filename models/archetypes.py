@@ -7,7 +7,7 @@ Definisce:
 - Funzione compute_archetype() per calcolo automatico
 """
 
-from typing import Any
+from typing import Any, cast
 
 # ============================================================================
 # TRAITS DEFINITION (32 totali)
@@ -710,7 +710,9 @@ def validate_archetype_computation() -> None:
     all_match = True
 
     for protagonist in PROTAGONISTS_TEST:
-        computed = compute_archetype(protagonist["traits"], protagonist["milano"])
+        traits = list(cast(list[str], protagonist["traits"]))
+        milano = cast(dict[str, int], protagonist["milano"])
+        computed = compute_archetype(traits, milano)
         expected = protagonist["expected"]
         match = "✅" if computed == expected else "❌"
 

@@ -14,13 +14,13 @@ from models import Choice
 from models.utils import SAVE_SLOTS, fmt_time, get_save_slot_info, is_night
 
 if TYPE_CHECKING:
-    from main import Game
+    from main import Game as GameType
 
 
 class MenuHandler:
     """Gestisce l'apertura e la logica di tutti i menu del gioco."""
 
-    def __init__(self, game: "Game"):
+    def __init__(self, game: "GameType"):
         self.game = game
 
     # -----------------------------
@@ -444,7 +444,7 @@ class MenuHandler:
             return
 
         lines.append("Ultimi risultati:")
-        for i, (day, matches, winnings, player_nums) in enumerate(
+        for _i, (day, matches, winnings, _player_nums) in enumerate(
             self.game.lottery.winning_history[-5:], 1
         ):
             day_name = DAYS[day % 7]

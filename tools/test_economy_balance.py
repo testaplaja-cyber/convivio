@@ -79,7 +79,7 @@ def simulate_30_days(
     notes = []
 
     # Usa lo stipendio mensile realistico
-    daily_income = monthly_salary / 30.0
+    # daily_income = monthly_salary / 30.0  # UNUSED
 
     # Spese quotidiane stimate
     daily_delivery = 1.5  # 1.5 delivery al giorno in media
@@ -120,7 +120,7 @@ def simulate_30_days(
             notes.append(f"💥 Bancarotta al giorno {day}")
             return SimulationResult(
                 level=level,
-                name=PROTAGONISTS[level - 1]["name"],
+                name=str(PROTAGONISTS[level - 1]["name"]),
                 initial_money=initial_money,
                 final_money=money,
                 total_income=total_income,
@@ -146,7 +146,7 @@ def simulate_30_days(
 
     return SimulationResult(
         level=level,
-        name=PROTAGONISTS[level - 1]["name"],
+        name=str(PROTAGONISTS[level - 1]["name"]),
         initial_money=initial_money,
         final_money=money,
         total_income=total_income,

@@ -1,5 +1,6 @@
 import cProfile
 import pstats
+
 from main import Game
 
 

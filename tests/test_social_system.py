@@ -119,7 +119,7 @@ def test_social_system_edge_is_bidirectional():
     edge1 = social_system.state.add_relationship("Alice", "Bob")
 
     # Retrieve as Bob -> Alice
-    edge2 = social_system.state.get_relationship("Bob", "Alice")
+    # edge2 = social_system.state.get_relationship("Bob", "Alice")  # UNUSED
 
     # Should retrieve the same edge (or None if not bidirectional)
     # get_relationship may return None for reverse lookup

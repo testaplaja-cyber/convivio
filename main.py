@@ -1,10 +1,19 @@
+
+from typing import TYPE_CHECKING, Any
+
+if TYPE_CHECKING:
+    # TYPE_CHECKING for forward references
+    pass
+
 import logging
 import math
 import random
 import sys
-from typing import Any
 
-import pygame
+try:
+    import pygame
+except Exception:  # pygame may be unavailable in some CI/test environments
+    pygame = None  # type: ignore[assignment]
 
 # Configure unified logging early
 import logger as logcfg
@@ -67,19 +76,22 @@ from game.persistence import PersistenceMixin
 # Import handlers
 # Import character models from models package
 from models.character import Item
-
-# Import food system and environment models from models package
-from models.food import FoodItem
-
-# Import game state models from models package
-# Import game events models from models package
 from models.game_events import Choice, EventContext, GameEvent
-from models.game_state import TimedEffect
-
-# Import meta (level/character) models from models package
-from models.meta import LEVELS
-
-# Import utility functions from models package
+from models.food import FoodItem
+from systems.social_system import convivenza_from_score
+from ui.dialogue_ui import pump_popups as ui_pump_popups
+from ui.dialogue_ui import queue_popup as ui_queue_popup
+from ui.dialogue_ui import say as ui_say
+from ui.dialogue_ui import say_fede as ui_say_fede
+from ui.dialogue_ui import render_dialogue as ui_render_dialogue
+from ui.dialogue_ui import render_tooltip as ui_render_tooltip
+from ui.pause_ui import render_pause as ui_render_pause
+from ui.social_ui import render_social_menu as ui_render_social_menu
+from ui.ui_helpers import hovered_object as ui_hovered_object
+from ui.ui_helpers import open_context_menu as ui_open_context_menu
+from ui.ui_helpers import update_dialogue_fade as ui_update_dialogue_fade
+from ui.ui_helpers import update_tooltip as ui_update_tooltip
+from ui.context_ui import process_input as ui_process_input
 from models.utils import (
     calculate_recipe_nutrition,
     clamp,
@@ -90,139 +102,27 @@ from models.utils import (
     save_state,
     save_to_slot,
 )
-
-# Import systems
-from systems.social_system import convivenza_from_score
 from utils import weighted_choice
-
-# =========================================================
-# CONFIG CONTINUED (imports from config.py above)
-# =========================================================
-# NOTE: All game constants now imported from config.constants
-# Keeping only UI-specific layout constants below
-
-# =========================================================
-# UI LAYOUT CONSTANTS
-# =========================================================
-# NOTE: UI magic numbers extracted to constants for easier layout adjustments
-# These constants control menu spacing, dialogue panels, character animation,
-# and overlay effects. Adjust these values to change the UI layout systematically.
-
-# Object tooltips
-OBJECT_TOOLTIPS = {
-    "frigo": "Frigorifero - Conserva il cibo",
-    "dispensa": "Dispensa - Ingredienti secchi",
-    "piano_cottura": "Piano cottura - Cucina i piatti",
-    "doccia": "Doccia - Pulisci l'igiene",
-    "gabinetto": "Gabinetto - Usa il bagno",
-    "lavandino": "Lavandino - Lava le mani",
-    "letto": "Letto - Dormi qui",
-    "finestra": "Finestra - Guarda fuori",
-    "tv": "TV - Guarda la televisione",
-    "divano": "Divano - Rilassati",
-    "tavolo": "Tavolo - Mangia qui",
-    "borsa": "Borsa - Contiene gli ingredienti consegnati",
-    "porta": "Porta - Esci dalla casa",
-}
-MENU_PADDING = 30  # Padding inside menu rectangles
-MENU_MARGIN_TOP = 50  # Top margin for menu elements
-MENU_WIDTH_OFFSET = 60  # Width reduction for menu rectangles
-MENU_HEIGHT_OFFSET = 100  # Height reduction for menu rectangles
-DIALOGUE_PANEL_HEIGHT = 200  # Height of dialogue panel at bottom
-DIALOGUE_PADDING = 20  # Padding inside dialogue panel
-CHAR_SPRITE_SIZE = 64  # Character sprite dimensions (square)
-CHAR_BOB_AMPLITUDE = 3  # Pixels for idle bobbing animation
-CHAR_BOB_FREQUENCY = 0.5  # Hz for idle bobbing
-UI_FONT_SIZE_SMALL = 14  # Small UI text
-UI_FONT_SIZE_MEDIUM = 18  # Medium UI text
-UI_FONT_SIZE_LARGE = 24  # Large UI text (titles)
-# NIGHT/BLACKOUT constants
-NIGHT_OVERLAY_ALPHA = 90  # Transparency for night overlay
-BLACKOUT_OVERLAY_ALPHA = 150  # Transparency for blackout overlay
-
-# Protagonist and roommate definitions are centralized in `models.meta`.
-# Local duplicate `ROOMMATES_LEVEL_*` and `PROTAGONIST_LEVEL_*` definitions
-# were removed to keep `main.py` slim and canonicalize data access.
-
-
-# =========================================================
-# HELPER FUNCTIONS (extracted to models.utils)
-# =========================================================
-# GAME - Now inherits from GameEngine in core/
-# =========================================================
 class Game(MenuAndSystemDelegatesMixin, AnimationMixin, PersistenceMixin, GameEngine):
-    """Game class: wrapper around GameEngine with all game methods.
+    """Game class: wrapper around GameEngine with all game methods."""
 
-    FASE 7 REFACTORING: Core initialization and orchestration moved to GameEngine.
-    Game now inherits from GameEngine and maintains backward compatibility.
-    """
+    def run_with_intents(self, frames: int = 1) -> list[Any]:
+        """Run a minimal headless loop to collect and apply intents from systems.
 
-    def __init__(self, selected_level: int = 3):
+        Intended as a test helper: it calls `self.systems_registry.update_all`
+        `frames` times and forwards non-empty intent batches to
+        `self.intent_router.apply_batch`, returning the flattened list of
+        collected intents.
         """
-        Inizializza il gioco con il livello selezionato.
-        selected_level: numero del livello (1-10), default 3 (Federica)
-        """
-        # PHASE A: Config validation (first thing on startup)
-        from config_validator import validate_config
-
-        validate_config()
-
-        # PHASE A: Logger is now available via module functions
-        from logger import log_info
-
-        log_info("Game", "Game initialization starting...")
-
-        # Call parent GameEngine init
-        super().__init__(selected_level)
-
-    def run_with_intents(self, frames: int = 1) -> list:
-        """Run game loop for specified frames and return collected intents.
-
-        This is a test helper method that runs the game loop without rendering
-        and collects all intents generated by systems.
-
-        Args:
-            frames: Number of frames to run
-
-        Returns:
-            List of Intent objects collected from all systems
-        """
-        all_intents = []
-
+        collected: list[Any] = []
         for _ in range(frames):
-            dt = 1.0 / FPS  # Fixed timestep for testing
-            self.real_elapsed += dt
-            dt_game_minutes = dt * GAME_MINUTES_PER_REAL_SECOND
-            self.time.minutes += dt_game_minutes
-
-            # Collect intents from all systems
+            # Use a nominal dt (1 minute) for tests unless real timing is set
+            dt_game_minutes = 1
             system_intents = self.systems_registry.update_all(self, dt_game_minutes)
             if system_intents:
-                all_intents.extend(system_intents)
-                # Apply intents through router
                 self.intent_router.apply_batch(system_intents)
-
-        return all_intents
-
-    def _check_npc_want_talk(self) -> None:
-        """Check se un NPC vicino vuole parlare e apri dialogo."""
-        if not hasattr(self, "npc_system"):
-            return
-
-        for npc_state in self.npc_system.npc_states:
-            if not npc_state.want_to_talk:
-                continue
-
-            # Check distanza
-            distance = (
-                (self.fede.body.centerx - npc_state.x) ** 2
-                + (self.fede.body.centery - npc_state.y) ** 2
-            ) ** 0.5
-
-            if distance < 150:  # Raggio per dialogo NPC-initiated
-                self._open_npc_dialogue(npc_state.character.name)
-                npc_state.want_to_talk = False
-                break
+                collected.extend(system_intents)
+        return collected
 
     def _open_npc_dialogue(self, npc_name: str) -> None:
         """Apre un dialogo iniziato dall'NPC con opzioni stats-gated dal DialogueSystem."""
@@ -241,10 +141,10 @@ class Game(MenuAndSystemDelegatesMixin, AnimationMixin, PersistenceMixin, GameEn
         # Get affinity score and convivenza level
         affinity = 50.0  # Default
         convivenza = None
-        if hasattr(self, "social_system"):
+        if self.social_system:
             for edge in self.social_system.state.relationships.values():
-                if (edge.person_a_name == self.fede.name and edge.person_b_name == npc_name) or (
-                    edge.person_a_name == npc_name and edge.person_b_name == self.fede.name
+                if (edge.person_a == self.fede.name and edge.person_b == npc_name) or (
+                    edge.person_a == npc_name and edge.person_b == self.fede.name
                 ):
                     affinity = edge.affinity_score
                     convivenza = edge.convivenza
@@ -260,7 +160,7 @@ class Game(MenuAndSystemDelegatesMixin, AnimationMixin, PersistenceMixin, GameEn
         context = random.choice(contexts)
 
         # Get matching dialogue from DialogueSystem
-        if hasattr(self, "dialogue_system"):
+        if self.dialogue_system:
             dialogue_option = self.dialogue_system.get_dialogue(
                 context=context,
                 speaker_name=npc_name,
@@ -319,10 +219,10 @@ class Game(MenuAndSystemDelegatesMixin, AnimationMixin, PersistenceMixin, GameEn
         # neutral is default multiplier (1.0)
 
         # Aggiorna affinity
-        if hasattr(self, "social_system"):
+        if self.social_system:
             for edge in self.social_system.state.relationships.values():
-                if (edge.person_a_name == self.fede.name and edge.person_b_name == npc_name) or (
-                    edge.person_a_name == npc_name and edge.person_b_name == self.fede.name
+                if (edge.person_a == self.fede.name and edge.person_b == npc_name) or (
+                    edge.person_a == npc_name and edge.person_b == self.fede.name
                 ):
                     edge.affinity_score = max(0, min(100, edge.affinity_score + affinity_delta))
 
@@ -346,7 +246,7 @@ class Game(MenuAndSystemDelegatesMixin, AnimationMixin, PersistenceMixin, GameEn
         lines = ["=== RELAZIONI DELLA CASA ===", ""]
 
         # Per ogni NPC, mostra affinity e convivenza
-        if hasattr(self, "npc_system") and hasattr(self, "social_system"):
+        if self.npc_system and self.social_system:
             npc_states = getattr(self.npc_system, "npc_states", [])
             if not npc_states:
                 # Fallback: prova a ottenere NPC dal social system
@@ -834,45 +734,18 @@ class Game(MenuAndSystemDelegatesMixin, AnimationMixin, PersistenceMixin, GameEn
     # Dialogue helpers
     # -------
     def say(self, title: str, lines: list[str], choices: list[Choice] | None = None) -> None:
-        if choices is None:
-            choices = [Choice("Chiudi", "CLOSE")]
-        self.dialogue.show(title, lines, choices)
+        ui_say(self, title, lines, choices)
 
     def say_fede(self, raw: str, choices: list[Choice] | None = None) -> None:
-        """Federica says something in a dialogue.
-
-        Args:
-            raw: Raw text to vocalize.
-            choices: Optional dialogue choices for player interaction.
-        """
-        self.say("Federica", [self.fede.voice(raw)], choices)
+        ui_say_fede(self, raw, choices)
 
     def queue_popup(
         self, title: str, lines: list[str], choices: list[Choice] | None = None
     ) -> None:
-        """Queue a popup dialogue to be shown when no dialogue is active.
-
-        Popups are processed sequentially via pump_popups().
-
-        Args:
-            title: Dialogue window title.
-            lines: List of dialogue lines.
-            choices: Optional dialogue choices (defaults to ["Chiudi"]).
-        """
-        if choices is None:
-            choices = [Choice("Chiudi", "CLOSE")]
-        self.popup_queue.append((title, list(lines), list(choices)))
+        ui_queue_popup(self, title, lines, choices)
 
     def pump_popups(self) -> None:
-        """Process next queued popup if no dialogue is currently open.
-
-        Called each frame to progressively show queued popup messages.
-        """
-        if self.dialogue.open:
-            return
-        if self.popup_queue:
-            title, lines, choices = self.popup_queue.pop(0)
-            self.say(title, lines, choices)
+        ui_pump_popups(self)
 
     # -----------------------------
     # Intro
@@ -943,34 +816,7 @@ class Game(MenuAndSystemDelegatesMixin, AnimationMixin, PersistenceMixin, GameEn
                 return
 
     def _hovered_object(self) -> dict[str, Any] | None:
-        # Return the closest interactive object or world item within a threshold
-        body = self.fede.body
-        px, py = body.center
-        candidates: list[tuple[float, dict[str, Any]]] = []
-
-        # World objects
-        for o in self.objects:
-            rx, ry = o["rect"].center
-            dist = math.hypot(px - rx, py - ry)
-            if dist <= 120:  # interaction radius
-                candidates.append((dist, o))
-
-        # World items (on table etc.)
-        for item in self.world_items:
-            if item.in_inventory or not item.world_pos:
-                continue
-            rx, ry = item.world_pos.center
-            dist = math.hypot(px - rx, py - ry)
-            if dist <= 100:
-                candidates.append(
-                    (dist, {"id": "world_item", "item": item, "rect": item.world_pos})
-                )
-
-        if not candidates:
-            return None
-
-        candidates.sort(key=lambda x: x[0])
-        return candidates[0][1]
+        return ui_hovered_object(self)
 
     def _nearby_candidates(self, max_dist: int = 200) -> list[dict[str, Any]]:
         """Return a list of nearby interactive candidates (objects and world items), sorted by distance."""
@@ -996,39 +842,7 @@ class Game(MenuAndSystemDelegatesMixin, AnimationMixin, PersistenceMixin, GameEn
         return [c for _, c in candidates]
 
     def open_context_menu(self, candidates: list[dict[str, Any]]):
-        """Open a small context dialog listing nearby candidates with action-specific labels."""
-        self.dialogue.close()  # Chiudi dialogo precedente
-
-        lines = ["Interazioni vicine:"]
-        choices: list[Choice] = []
-
-        action_labels = {
-            "tavolo": "Pulisci/Raccogli",
-            "frigo": "Apri frigo",
-            "dispensa": "Apri dispensa",
-            "piano_cottura": "Cucina",
-            "letto": "Dormi",
-            "divano": "Siediti",
-            "finestra": "Guarda fuori",
-            "porta": "Vai alla porta",
-            "tv": "Accendi TV",
-            "gabinetto": "Usa gabinetto",
-            "doccia": "Fai la doccia",
-        }
-
-        for idx, c in enumerate(candidates):
-            if c["type"] == "item":
-                itm: Item = c["item"]
-                # Usa indice dell'item nel world_items per identificarlo univocamente
-                item_idx = self.world_items.index(itm) if itm in self.world_items else -1
-                choices.append(Choice(f"📦 Prendi: {itm.name}", "CONTEXT_ITEM_TAKE", item_idx))
-            else:
-                obj_id = c["id"]
-                action = action_labels.get(obj_id, "Interagisci")
-                choices.append(Choice(f"{action}", "CONTEXT_INTERACT", obj_id))
-
-        choices.append(Choice("Annulla", "CLOSE"))
-        self.say("Interazione", lines, choices)
+        ui_open_context_menu(self, candidates)
 
     # -----------------------------
     # Archetype modifiers
@@ -1095,57 +909,10 @@ class Game(MenuAndSystemDelegatesMixin, AnimationMixin, PersistenceMixin, GameEn
         self.menu_handler.open_borsa_saves()
 
     def _update_dialogue_fade(self, dt: float) -> None:
-        """Update dialogue fade in/out animation.
-
-        Handles smooth alpha transitions for menu animations.
-
-        Args:
-            dt: Delta time in real seconds.
-        """
-        FADE_SPEED = 1.05  # Alpha units per second (adjust for faster/slower fade)
-
-        if self.dialogue.open:
-            # Fade in: increase alpha towards 255
-            if self.dialogue.alpha < 255:
-                self.dialogue.alpha = min(255, int(self.dialogue.alpha + FADE_SPEED * 255 * dt))
-        else:
-            # Fade out: decrease alpha towards 0 (already closed via close())
-            pass  # Alpha is set to 0 in dialogue.close()
+        ui_update_dialogue_fade(self, dt)
 
     def _update_tooltip(self, dt: float) -> None:
-        """Update tooltip state: detect hovered objects and manage fade animation.
-
-        Args:
-            dt: Delta time in real seconds.
-        """
-        TOOLTIP_FADE_SPEED = 1.5  # Faster fade for tooltip
-
-        # Get mouse position
-        mouse_pos = pygame.mouse.get_pos()
-
-        # Find hovered object
-        hovered = None
-        for obj in self.objects:
-            if obj["rect"].collidepoint(mouse_pos) and not self.dialogue.open:
-                hovered = obj["id"]
-                break
-
-        # Update hovered object
-        if hovered != self.tooltip_object_id:
-            self.tooltip_object_id = hovered
-            self.tooltip_alpha = 0  # Reset alpha when changing objects
-
-        # Update tooltip alpha
-        if self.tooltip_object_id and OBJECT_TOOLTIPS.get(self.tooltip_object_id):
-            # Fade in
-            if self.tooltip_alpha < 220:
-                self.tooltip_alpha = min(
-                    220, int(self.tooltip_alpha + TOOLTIP_FADE_SPEED * 220 * dt)
-                )
-        else:
-            # Fade out
-            if self.tooltip_alpha > 0:
-                self.tooltip_alpha = max(0, int(self.tooltip_alpha - TOOLTIP_FADE_SPEED * 220 * dt))
+        ui_update_tooltip(self, dt, OBJECT_TOOLTIPS)
 
     # -----------------------------
     # House update (passive frustration + escalation)
@@ -1166,7 +933,8 @@ class Game(MenuAndSystemDelegatesMixin, AnimationMixin, PersistenceMixin, GameEn
         Args:
             dt: Delta time in real seconds.
         """
-        self.cooking_system.update(self, dt)
+        if self.cooking_system is not None:
+            self.cooking_system.update(self, dt)
 
     def update_affari_tuoi(self, dt: float) -> None:
         """Update Affari Tuoi TV show state.
@@ -1174,7 +942,8 @@ class Game(MenuAndSystemDelegatesMixin, AnimationMixin, PersistenceMixin, GameEn
         Args:
             dt: Delta time in real seconds.
         """
-        self.affari_tuoi_system.update(self, dt)
+        if self.affari_tuoi_system is not None:
+            self.affari_tuoi_system.update(self, dt)
 
     def update_lottery(self) -> None:
         """Update lottery state and check for draws.
@@ -3149,7 +2918,7 @@ class Game(MenuAndSystemDelegatesMixin, AnimationMixin, PersistenceMixin, GameEn
             payload = data or {}
             channel_id = int(payload.get("channel", 1))
             program = self._tv_get_program(channel_id, self.time.minutes)
-            start = int(program["start"])
+            # start = int(program["start"])  # UNUSED
             end = int(program["end"])
             kind = str(program["kind"])
             title = str(program["title"])
@@ -4232,7 +4001,7 @@ class Game(MenuAndSystemDelegatesMixin, AnimationMixin, PersistenceMixin, GameEn
             cardio_acts = [a for a in activities if a.activity_type.name == "CARDIO"]
             strength_acts = [a for a in activities if a.activity_type.name == "STRENGTH"]
             flex_acts = [a for a in activities if a.activity_type.name == "FLEXIBILITY"]
-            sport_acts = [a for a in activities if a.activity_type.name == "SPORTS"]
+            # sport_acts = [a for a in activities if a.activity_type.name == "SPORTS"]  # UNUSED
 
             # Add first few options from each category
             for act in cardio_acts[:3]:
@@ -4930,413 +4699,6 @@ class Game(MenuAndSystemDelegatesMixin, AnimationMixin, PersistenceMixin, GameEn
             # Render (unchanged)
             self._render()
 
-    def run(self) -> None:
-        """Main game loop: event handling, update logic, rendering.
-
-        Handles pause menu, day transitions, needs updates, weather,
-        cooking, diseases, and all game systems.
-        """
-        while self.running:
-            dt = self.clock.tick(FPS) / 1000.0
-            self.real_elapsed += dt
-
-            # Skip update if paused
-            if self.paused:
-                # Still handle input and render even when paused
-                for e in pygame.event.get():
-                    if e.type == pygame.QUIT:
-                        self._save_persistent()
-                        return
-                        sys.exit()
-                    if e.type == pygame.KEYDOWN:
-                        if e.key == pygame.K_ESCAPE:
-                            self.paused = False
-                        elif e.key == pygame.K_UP:
-                            self.pause_sel = max(0, self.pause_sel - 1)
-                        elif e.key == pygame.K_DOWN:
-                            self.pause_sel = min(
-                                3, self.pause_sel + 1
-                            )  # 4 opzioni: Riprendi, Relazioni, Statistiche, Esci
-                        elif e.key == pygame.K_RETURN:
-                            if self.pause_sel == 0:
-                                self.paused = False
-                            elif self.pause_sel == 1:
-                                self._show_relationships_menu()
-                            elif self.pause_sel == 2:
-                                self._show_stats_menu()
-                            elif self.pause_sel == 3:
-                                self._save_persistent()
-                                self.running = False
-                                return
-                self._render()
-                continue
-
-            dt_game_minutes = dt * GAME_MINUTES_PER_REAL_SECOND
-            self.time.minutes += dt_game_minutes
-
-            if self.time.minutes >= 1440:
-                self.time.minutes -= 1440
-                self.time.day = (self.time.day + 1) % 7
-                self.fede.needs.meals_today = 0.0
-                self.fede.needs.sleep_today_hours = 0.0
-                self.time.last_forced_event_at_game_min = self.time.minutes
-                self.tv_cooking_show_today_shown = False  # Reset flag per il nuovo giorno
-
-                # Ludopatici L4: schedine giornaliere
-                self._auto_ludopatici_superenalotto()
-
-                # Genera notizie per il nuovo giorno
-                if self.news_system:
-                    self.news_system.generate_daily_news(self.time.day)
-
-                # Avanza il giorno del mese e gestisci l'affitto ogni 30 giorni
-                self.time.month_day += 1
-                if self.time.month_day > 30:
-                    self.time.month_day = 1
-                    # Prova ad addebitare l'affitto mensile
-                    rent_amount = float(self.rent.affitto)
-                    if self.bank.spend(rent_amount, "Affitto mensile"):
-                        self.rent.insoluto = False
-                        self.queue_popup(
-                            "Banca",
-                            [
-                                self.fede.voice(
-                                    f"Pagato l'affitto di {rent_amount:.0f}€. Provo a fare la brava."
-                                )
-                            ],
-                        )
-                    else:
-                        self.rent.insoluto = True
-                        self.queue_popup(
-                            "Avviso",
-                            [
-                                self.fede.voice(
-                                    "Non ho i soldi per l'affitto questo mese. Devo gestire le conseguenze."
-                                )
-                            ],
-                        )
-
-            # Update animazioni
-            self._update_animation(dt)
-            self._update_dialogue_fade(dt)
-            self._update_tooltip(dt)
-
-            self.update_window_dirt(dt_game_minutes)
-            self.update_cooking(dt)
-            self.needs_system.update_needs(dt_game_minutes)
-            self.health_system.update(self, dt_game_minutes)
-
-            # Update NPC movements
-            self.npc_system.update(self, dt)
-
-            # Check proximity to NPCs for social interaction
-            self.nearby_npc = None
-            if hasattr(self, "npc_system") and self.npc_system.npc_states:
-                closest_distance = float("inf")
-                closest_npc = None
-                for npc_state in self.npc_system.npc_states:
-                    distance = (
-                        (self.fede.body.centerx - npc_state.x) ** 2
-                        + (self.fede.body.centery - npc_state.y) ** 2
-                    ) ** 0.5
-                    # Aumentata distanza a 120px per facilitare interazione
-                    if distance < 120 and distance < closest_distance:
-                        closest_distance = distance
-                        closest_npc = npc_state.character.name
-                if closest_npc:
-                    self.nearby_npc = closest_npc
-
-            # Update social menu animation
-            if hasattr(self, "social_menu"):
-                self.social_menu.update(dt)
-
-            # Timers
-            if self.blackout_timer > 0:
-                self.blackout_timer = max(0.0, self.blackout_timer - dt)
-
-            # House + delivery
-            self.update_house(dt)
-            self.delivery_system.update_delivery(dt)
-            self.update_lottery()
-            self.update_affari_tuoi(dt)
-
-            # Popups
-            self.pump_popups()
-
-            # Event cooldown
-            if self.event_cooldown > 0:
-                self.event_cooldown = max(0.0, self.event_cooldown - dt)
-
-            # TV Cooking Show (11:00-12:00) - Daily
-            self._check_tv_cooking_show()
-
-            # Forced event every 5 game hours
-            if (
-                (not self.dialogue.open)
-                and self.event_cooldown <= 0
-                and self._should_fire_forced_event()
-            ):
-                self._mark_forced_event_fired()
-                self._fire_event()
-
-            # Random event checks 30–60s real
-            self.next_event_check -= dt
-            if self.next_event_check <= 0:
-                self.next_event_check = random.uniform(
-                    EVENT_CHECK_MIN_REAL_SECONDS, EVENT_CHECK_MAX_REAL_SECONDS
-                )
-                if (not self.dialogue.open) and self.event_cooldown <= 0:
-                    p = (
-                        EVENT_BASE_PROB_NIGHT
-                        if is_night(self.time.minutes)
-                        else EVENT_BASE_PROB_DAY
-                    )
-                    st = self.house.table_state()
-                    if st == "CRUST":
-                        p += 0.08
-                    elif st == "DIRTY":
-                        p += 0.04
-                    if random.random() < p:
-                        self._fire_event()
-
-            # INPUT
-            for e in pygame.event.get():
-                if e.type == pygame.QUIT:
-                    self._save_persistent()
-                    pygame.quit()
-                    sys.exit()
-
-                # Social menu input handling (priorità alta)
-                if hasattr(self, "social_menu") and self.social_menu.is_open:
-                    selected_action = self.social_menu.handle_input(e)
-                    if selected_action:
-                        # Esegui azione sociale selezionata
-                        self._execute_social_action(selected_action)
-                    continue  # Consuma l'input se menu aperto
-
-                if e.type == pygame.KEYDOWN:
-                    # Gestione input numerico per la lotteria (nuovo sistema sequenziale)
-                    # DEVE essere controllato PRIMA del generico ESC
-                    if self.lottery_input_mode and self.dialogue.open and e.key == pygame.K_ESCAPE:
-                        # Annulla la lotteria
-                        self.lottery_input_mode = False
-                        self.lottery.numbers = []
-                        self.lottery_current_selection = 0
-                        self.lottery_input_buffer = ""
-                        self.lottery_handler.lottery_menu()
-                        continue
-
-                    if self.dieci_input_mode and self.dialogue.open and e.key == pygame.K_ESCAPE:
-                        self.dieci_input_mode = False
-                        self.dieci_numbers = []
-                        self.dieci_current_selection = 0
-                        self.dieci_input_buffer = ""
-                        self.lottery_handler.dieci_menu()
-                        continue
-
-                    if e.key == pygame.K_ESCAPE:
-                        if self.dialogue.open:
-                            self.dialogue.close()
-                            self.lottery_input_mode = False
-                            self.lottery_input_buffer = ""
-                        else:
-                            self.paused = not self.paused
-
-                    # Gestione input numerico per la lotteria
-                    if self.lottery_input_mode and self.dialogue.open:
-                        if e.key >= pygame.K_0 and e.key <= pygame.K_9:
-                            digit = chr(e.key)
-                            new_number = self.lottery_input_buffer + digit
-
-                            # Previeni input troppo lungo (massimo 2 cifre)
-                            if len(new_number) > 2:
-                                continue
-
-                            num_val = int(new_number)
-                            # Accetta solo numeri validi (1-90)
-                            if num_val >= 1 and num_val <= 90:
-                                self.lottery_input_buffer = new_number
-                                # Ri-visualizza il menu
-                                self.lottery_handler.lottery_select_next_number()
-                            # Se supera 90, ignora silenziosamente
-
-                        elif e.key == pygame.K_BACKSPACE:
-                            if self.lottery_input_buffer:
-                                self.lottery_input_buffer = self.lottery_input_buffer[:-1]
-                                # Ri-visualizza il menu
-                                self.lottery_handler.lottery_select_next_number()
-
-                        elif e.key == pygame.K_RETURN:
-                            # Conferma il numero digitato
-                            if self.lottery_input_buffer:
-                                num_val = int(self.lottery_input_buffer)
-                                if num_val >= 1 and num_val <= 90:
-                                    if num_val not in self.lottery.numbers:
-                                        self.lottery.numbers.append(num_val)
-                                        self.lottery_input_buffer = ""
-                                        self.lottery_current_selection += 1
-                                        self.lottery_handler.lottery_select_next_number()
-                                    else:
-                                        # Numero già scelto
-                                        msg = f"Il {num_val} l'hai già messo."
-                                        self.queue_popup("Lotteria", [self.fede.voice(msg)])
-                                        self.lottery_input_buffer = ""
-                                        self.lottery_handler.lottery_select_next_number()
-                                else:
-                                    # Numero fuori range
-                                    msg = "Da 1 a 90. Non è complicato."
-                                    self.queue_popup("Lotteria", [self.fede.voice(msg)])
-                                    self.lottery_input_buffer = ""
-                                    self.lottery_handler.lottery_select_next_number()
-                        # Continua a bloccare altri input quando in modalità lotteria
-
-                    # Gestione input numerico per Dieci e Lotto
-                    if self.dieci_input_mode and self.dialogue.open:
-                        if e.key >= pygame.K_0 and e.key <= pygame.K_9:
-                            digit = chr(e.key)
-                            new_number = self.dieci_input_buffer + digit
-
-                            if len(new_number) > 2:
-                                continue
-
-                            num_val = int(new_number)
-                            if 1 <= num_val <= 90:
-                                self.dieci_input_buffer = new_number
-                                self.lottery_handler.dieci_select_next_number()
-
-                        elif e.key == pygame.K_BACKSPACE:
-                            if self.dieci_input_buffer:
-                                self.dieci_input_buffer = self.dieci_input_buffer[:-1]
-                                self.lottery_handler.dieci_select_next_number()
-
-                        elif e.key == pygame.K_RETURN:
-                            if self.dieci_input_buffer:
-                                num_val = int(self.dieci_input_buffer)
-                                if 1 <= num_val <= 90:
-                                    if num_val not in self.dieci_numbers:
-                                        self.dieci_numbers.append(num_val)
-                                        self.dieci_input_buffer = ""
-                                        self.dieci_current_selection += 1
-                                        self.lottery_handler.dieci_select_next_number()
-                                    else:
-                                        msg = f"Il {num_val} l'hai già messo."
-                                        self.queue_popup("Dieci e Lotto", [self.fede.voice(msg)])
-                                        self.dieci_input_buffer = ""
-                                        self.lottery_handler.dieci_select_next_number()
-                                else:
-                                    msg = "Da 1 a 90. Non è complicato."
-                                    self.queue_popup("Dieci e Lotto", [self.fede.voice(msg)])
-                                    self.dieci_input_buffer = ""
-                                    self.lottery_handler.dieci_select_next_number()
-                        continue
-
-                    if self.dialogue.open:
-                        if self.dialogue.choices:
-                            if e.key == pygame.K_UP:
-                                self.dialogue.sel = (self.dialogue.sel - 1) % len(
-                                    self.dialogue.choices
-                                )
-                            elif e.key == pygame.K_DOWN:
-                                self.dialogue.sel = (self.dialogue.sel + 1) % len(
-                                    self.dialogue.choices
-                                )
-                            elif e.key in (pygame.K_RETURN, pygame.K_e):
-                                ch = self.dialogue.choices[self.dialogue.sel]
-                                if ch.disabled:
-                                    self.queue_popup(
-                                        "Federica",
-                                        [self.fede.voice(ch.reason or "Non posso.")],
-                                    )
-                                else:
-                                    self._resolve_action(ch.action, ch.data)
-                        continue
-
-                    # Phone (TAB / P)
-                    if e.key in (pygame.K_TAB, pygame.K_p):
-                        self.audio_manager.play("menu_open")
-                        self.open_phone()
-
-                    # Inventory (I)
-                    if e.key == pygame.K_i:
-                        self.open_inventory()
-
-                    # Stats (S)
-                    if e.key == pygame.K_s:
-                        self.show_stats_popup()
-
-                    # Quick save slots (1-3)
-                    if e.key in (pygame.K_1, pygame.K_2, pygame.K_3):
-                        slot = e.key - pygame.K_1  # 0, 1, or 2
-                        self._save_game(slot)
-                        self.audio_manager.play("save_game")
-                        self.queue_popup(
-                            "Salvataggio",
-                            [
-                                self.fede.voice(
-                                    f"Salvato nello slot {slot + 1}. Ora posso respirare."
-                                )
-                            ],
-                        )
-
-                    # Interact
-                    if e.key == pygame.K_e:
-                        # Check if near NPC for social interaction
-                        if hasattr(self, "nearby_npc") and self.nearby_npc:
-                            # Non aprire se già aperto
-                            if not self.social_menu.is_open:
-                                self._open_social_menu(self.nearby_npc)
-                            continue
-
-                        candidates = self._nearby_candidates(max_dist=200)
-                        if not candidates:
-                            # nothing nearby
-                            continue
-
-                        if len(candidates) == 1:
-                            c = candidates[0]
-                            if c["type"] == "item":
-                                self._take_item(c["item"])
-                            else:
-                                self.interact(c["id"])
-                        else:
-                            # Apri menu contestuale con tutte le opzioni
-                            self.open_context_menu(candidates)
-
-            # Movement (WASD + arrows) + facing update
-            if not self.dialogue.open:
-                k = pygame.key.get_pressed()
-                dx = 0
-                dy = 0
-
-                if k[pygame.K_RIGHT] or k[pygame.K_d]:
-                    dx += self.speed
-                if k[pygame.K_LEFT] or k[pygame.K_a]:
-                    dx -= self.speed
-                if k[pygame.K_DOWN] or k[pygame.K_s]:
-                    dy += self.speed
-                if k[pygame.K_UP] or k[pygame.K_w]:
-                    dy -= self.speed
-
-                if dx != 0 or dy != 0:
-                    if abs(dy) >= abs(dx):
-                        self.fede.facing = "back" if dy < 0 else "front"
-                    else:
-                        self.fede.facing = "left" if dx < 0 else "right"
-                    self.fede.set_animation("walking")
-                else:
-                    self.fede.set_animation("idle")
-
-                # Normalize diagonal speed to avoid faster diagonal movement
-                if dx != 0 and dy != 0:
-                    factor = 0.70710678
-                    dx = int(dx * factor)
-                    dy = int(dy * factor)
-
-                self._try_move(dx, dy)
-
-            # Render
-            self._render()
-
     def play_lottery(self):
         cost = 5.0
 
@@ -5487,7 +4849,7 @@ class Game(MenuAndSystemDelegatesMixin, AnimationMixin, PersistenceMixin, GameEn
             else 0
         )
         fru = self.fede.needs.frustrazione
-        mood = self.fede.mood_tag()
+        # mood = self.fede.mood_tag()  # UNUSED
 
         hygiene = int(self.fede.needs.hygiene_level() * 100)
         bagno = int(self.fede.needs.bathroom_level() * 100)
@@ -5592,111 +4954,13 @@ class Game(MenuAndSystemDelegatesMixin, AnimationMixin, PersistenceMixin, GameEn
                 self.screen.blit(prompt_surface, prompt_rect)
 
         # Render Social Menu (overlay)
-        if hasattr(self, "social_menu"):
-            self.social_menu.render(self.screen, self.W, self.H)
+        ui_render_social_menu(self)
 
         # Pause overlay
-        if self.paused:
-            overlay = pygame.Surface((self.W, self.H))
-            overlay.set_alpha(100)
-            overlay.fill((0, 0, 0))
-            self.screen.blit(overlay, (0, 0))
+        ui_render_pause(self)
 
-            pause_text = self.big.render("PAUSA", True, (255, 255, 255))
-            pause_rect = pause_text.get_rect(center=(self.W // 2, self.H // 2 - 120))
-            self.screen.blit(pause_text, pause_rect)
-
-            # Meteo
-            info_text = self.font.render(f"Meteo: {self.weather.kind}", True, (200, 200, 200))
-            info_rect = info_text.get_rect(center=(self.W // 2, self.H // 2 - 40))
-            self.screen.blit(info_text, info_rect)
-
-            # Menu di pausa
-            options = ["Riprendi", "Relazioni", "Statistiche", "Esci dal gioco"]
-            for i, opt in enumerate(options):
-                color = (255, 255, 100) if i == self.pause_sel else (200, 200, 200)
-                opt_text = self.font.render(opt, True, color)
-                opt_rect = opt_text.get_rect(center=(self.W // 2, self.H // 2 + 40 + i * 40))
-                self.screen.blit(opt_text, opt_rect)
-
-        if self.dialogue.open:
-            # Calcola altezza necessaria per le scelte
-            num_choices = len(self.dialogue.choices)
-            choices_height = num_choices * 24 + 20  # 24px per linea + padding
-            lines_height = len(self.dialogue.lines) * 24 + 50  # Linee + titolo + padding
-            min_box_height = lines_height + choices_height + 20
-            box_height = max(240, min(min_box_height, self.H - 80))  # Min 240, max schermo-80
-
-            box = pygame.Rect(20, self.H - box_height, self.W - 40, box_height)
-
-            # Create surface for dialogue box with alpha blending
-            dialogue_surface = pygame.Surface((self.W - 40, box_height))
-            dialogue_surface.fill(PANEL)
-            dialogue_surface.set_alpha(self.dialogue.alpha)
-            self.screen.blit(dialogue_surface, (20, self.H - box_height))
-
-            # Draw border without alpha (stays visible)
-            pygame.draw.rect(self.screen, (220, 220, 225), box, 2)
-
-            # Draw title with current alpha
-            title_text = self.big.render(self.dialogue.title, True, TEXT)
-            title_text.set_alpha(self.dialogue.alpha)
-            self.screen.blit(
-                title_text,
-                (box.x + 16, box.y + 14),
-            )
-
-            # Draw dialogue lines with alpha
-            for i, line in enumerate(self.dialogue.lines):
-                line_text = self.font.render(line, True, TEXT)
-                line_text.set_alpha(self.dialogue.alpha)
-                self.screen.blit(
-                    line_text,
-                    (box.x + 16, box.y + 56 + i * 24),
-                )
-
-            # Draw choices with alpha
-            choices_start_y = box.y + 56 + len(self.dialogue.lines) * 24 + 10
-            for i, ch in enumerate(self.dialogue.choices):
-                choice_y = choices_start_y + i * 24
-                # Se la scelta esce dal box, fermati
-                if choice_y + 24 > box.y + box_height:
-                    break
-
-                selected = i == self.dialogue.sel
-                if ch.disabled:
-                    col = DIM if not selected else MUTED
-                    label = f"{ch.label} [{ch.reason}]" if ch.reason else ch.label
-                else:
-                    col = (255, 255, 255) if selected else MUTED
-                    label = ch.label
-
-                choice_text = self.font.render(label, True, col)
-                choice_text.set_alpha(self.dialogue.alpha)
-                self.screen.blit(choice_text, (box.x + 16, choice_y))
-
-        # Draw tooltip for hovered object
-        if self.tooltip_object_id and self.tooltip_alpha > 0:
-            tooltip_text = OBJECT_TOOLTIPS.get(self.tooltip_object_id, "")
-            if tooltip_text:
-                # Render tooltip text
-                tt_surface = self.font.render(tooltip_text, True, (255, 255, 200))
-                tt_surface.set_alpha(self.tooltip_alpha)
-
-                # Get mouse position for tooltip placement
-                mouse_x, mouse_y = pygame.mouse.get_pos()
-
-                # Create background box for tooltip
-                tt_bg = pygame.Surface((tt_surface.get_width() + 12, tt_surface.get_height() + 8))
-                tt_bg.fill((40, 40, 40))  # Dark background
-                tt_bg.set_alpha(self.tooltip_alpha)
-
-                # Position tooltip near mouse (offset to not cover cursor)
-                tt_x = max(0, min(mouse_x + 15, self.W - tt_bg.get_width() - 5))
-                tt_y = max(0, min(mouse_y + 15, self.H - tt_bg.get_height() - 5))
-
-                self.screen.blit(tt_bg, (tt_x, tt_y))
-                self.screen.blit(tt_surface, (tt_x + 6, tt_y + 4))
+        ui_render_dialogue(self)
+        ui_render_tooltip(self, OBJECT_TOOLTIPS)
 
         pygame.display.flip()
 

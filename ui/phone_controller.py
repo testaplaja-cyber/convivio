@@ -58,7 +58,7 @@ class PhoneController:
         Returns:
             List of Intent objects to apply
         """
-        intents = []
+        intents: list[Intent] = []
 
         # For now: collect input, delegate to Game UI methods
         # These will be wrapped gradually to emit Intent instead

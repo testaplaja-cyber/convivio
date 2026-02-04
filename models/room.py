@@ -292,8 +292,8 @@ class RoomManager:
 
     def _setup_level_5(self) -> None:
         """L5: 5 stanze (+Matteo, 2 stanze)."""
-        rooms_ids = ["kitchen_l5", "living_l5", "bedroom_l5", "bathroom_l5", "meditation_l5"]
-        room_names = ["Cucina", "Salotto", "Camera", "Bagno", "Sala Meditazione"]
+        # rooms_ids = ["kitchen_l5", "living_l5", "bedroom_l5", "bathroom_l5", "meditation_l5"]  # UNUSED
+        # room_names = ["Cucina", "Salotto", "Camera", "Bagno", "Sala Meditazione"]  # UNUSED
 
         kitchen = Room("kitchen_l5", "Cucina", 5, 1920, 1080, is_spawn=True)
         kitchen.add_npc("Andrea")

@@ -24,7 +24,8 @@ class DeliveryHandler:
 
     def start_delivery(self, selection: str | tuple[str, float]) -> None:
         """Inizia una consegna di cibo"""
-        from main import Choice, pick_offerta_del_giorno, sample_delivery_eta
+        from main import Choice
+        from models.utils import pick_offerta_del_giorno, sample_delivery_eta
 
         if (
             self.game.delivery.active

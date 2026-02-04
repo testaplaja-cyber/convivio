@@ -75,10 +75,10 @@ class SocialUI:
         # Get player relationships
         relationships = []
         for edge in social_system.state.relationships.values():
-            if edge.person_a_name == player_name:
-                relationships.append((edge.person_b_name, edge))
-            elif edge.person_b_name == player_name:
-                relationships.append((edge.person_a_name, edge))
+            if edge.person_a == player_name:
+                relationships.append((edge.person_b, edge))
+            elif edge.person_b == player_name:
+                relationships.append((edge.person_a, edge))
 
         if not relationships:
             return 0

@@ -236,7 +236,7 @@ class CookingSystem:
             return False
 
         recipe_ingredients, _, _ = RECIPES[recipe_name]
-        recipe_ing_names = {ing_name for ing_name, _ in recipe_ingredients}
+        # recipe_ing_names = {ing_name for ing_name, _ in recipe_ingredients}  # UNUSED
 
         available_ing_names = set()
         for item in self.game.fridge.items:

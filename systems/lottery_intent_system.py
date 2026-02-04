@@ -85,7 +85,7 @@ class LotterySystemIntent:
             bool: True se numero selezionato
         """
         try:
-            number = intent.data.get("number")
+            number = intent.payload.get("number")
             if number is None:
                 log_error("LotterySystem", "Missing number in intent")
                 return False

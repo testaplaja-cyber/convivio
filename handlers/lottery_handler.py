@@ -10,13 +10,13 @@ from config import DAYS, LOTTERY_DRAW_DAYS, LOTTERY_DRAW_HOUR, LOTTERY_TICKET_CO
 from utils import hour_of
 
 if TYPE_CHECKING:
-    from main import Game
+    from main import Game as GameType
 
 
 class LotteryHandler:
     """Gestisce tutte le operazioni relative alla lotteria"""
 
-    def __init__(self, game: "Game") -> None:
+    def __init__(self, game: "GameType") -> None:
         self.game = game
 
         # Gratta e Vinci (premi > costo)
@@ -165,6 +165,16 @@ class LotteryHandler:
 
     def _is_dieci_unlocked(self, person_name: str) -> bool:
         return self._get_ticket_count(person_name) >= 20
+
+    def check_draw_time(self) -> bool:
+        """Check if it's time to perform a lottery draw."""
+        if self.game.time.day not in LOTTERY_DRAW_DAYS:
+            return False
+        if self.game.lottery.last_draw_day == self.game.time.day:
+            return False  # Already drawn today
+        if hour_of(self.game.time.minutes) < LOTTERY_DRAW_HOUR:
+            return False
+        return True
 
     def buy_quick_ticket(self, owner: str, count: int = 1) -> None:
         """Compra biglietti Superenalotto rapidi (NPC)."""

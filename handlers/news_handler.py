@@ -3,14 +3,19 @@
 from typing import TYPE_CHECKING
 
 if TYPE_CHECKING:
-    from main import Game
+    from main import Game as GameType
 
 
 class NewsHandler:
     """Gestisce tutte le operazioni relative alle notizie"""
 
-    def __init__(self, game: "Game") -> None:
+    def __init__(self, game: "GameType") -> None:
         self.game = game
+
+    def generate_daily_news(self, day: int) -> None:
+        """Generate daily news for a specific day."""
+        if self.game.news_system:
+            self.game.news_system.generate_daily_news(day)
 
     def generate_news(self) -> tuple[str, float]:
         """Genera una notizia random basata sulla fascia oraria e umore PG"""

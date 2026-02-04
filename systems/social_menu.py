@@ -148,8 +148,8 @@ class SocialMenu:
         self.target_npc_name: str | None = None
         self.selected_index = 0
         self.available_actions: list[SocialActionConfig] = []
-        self.menu_alpha = 0  # Fade in/out
-        self.target_alpha = 0
+        self.menu_alpha = 0.0  # Fade in/out
+        self.target_alpha = 0.0
 
     def open(
         self,
@@ -299,7 +299,7 @@ class SocialMenu:
 
             # Highlight selection
             if is_selected:
-                highlight_rect = pygame.Rect(menu_x + 10, y_pos - 5, menu_width - 20, 35)
+                # highlight_rect = pygame.Rect(menu_x + 10, y_pos - 5, menu_width - 20, 35)  # UNUSED
                 highlight_surface = pygame.Surface((menu_width - 20, 35))
                 highlight_surface.fill((60, 100, 140))
                 highlight_surface.set_alpha(int(self.menu_alpha * 0.5))

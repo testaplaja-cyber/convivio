@@ -97,12 +97,14 @@ class HouseState:
         if self.dirt_points == 1:
             if self.boundary_state_at_1 is None:
                 self._roll_boundary_1()
+            assert self.boundary_state_at_1 is not None
             return self.boundary_state_at_1
         if self.dirt_points == 2:
             return "DIRTY"
         if self.dirt_points == 3:
             if self.boundary_state_at_3 is None:
                 self._roll_boundary_3()
+            assert self.boundary_state_at_3 is not None
             return self.boundary_state_at_3
         return "CRUST"
 

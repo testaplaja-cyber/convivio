@@ -34,14 +34,14 @@ try:
     from utils import is_night, weighted_choice
 except ImportError:
     # Fallback: provide stub functions
-    def is_night(game_minutes: float) -> bool:
+    def is_night(minutes: float) -> bool:
         """Check if it's night (19:00-06:00)."""
-        h = int(game_minutes // 60) % 24
+        h = int(minutes // 60) % 24
         return h >= 19 or h < 6
 
-    def weighted_choice(choices: list[tuple[Any, float]]) -> Any:
-        """Random choice with weights: [(item, weight), ...]."""
-        return random.choices([x[0] for x in choices], weights=[x[1] for x in choices], k=1)[0]
+    def weighted_choice(items: list[tuple[float, Any]]) -> Any:
+        """Random choice with weights: [(weight, item), ...]."""
+        return random.choices([x[1] for x in items], weights=[x[0] for x in items], k=1)[0]
 
 
 def clamp(v: float, lo: float, hi: float) -> float:

@@ -12,7 +12,7 @@ from models import Intent
 if TYPE_CHECKING:
     from handlers.lottery_handler import LotteryHandler
     from handlers.news_handler import NewsHandler
-    from main import Game
+    from main import Game as GameType
 
 
 class EventsSystem:
@@ -159,7 +159,7 @@ class EventsSystem:
     def _handle_news_mark_seen(self, intent: Intent) -> bool:
         """Marca notizia come vista via Intent."""
         try:
-            news_id = intent.data.get("news_id")
+            news_id = intent.payload.get("news_id")
             if not news_id:
                 return False
             log_info("EventsSystem", f"News {news_id} marked as seen via Intent")
@@ -206,7 +206,7 @@ class EventsSystem:
     def _handle_lottery_select(self, intent: Intent) -> bool:
         """Seleziona numero via Intent."""
         try:
-            number = intent.data.get("number")
+            number = intent.payload.get("number")
             if not number or not 1 <= number <= 90:
                 return False
 

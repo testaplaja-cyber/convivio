@@ -23,7 +23,10 @@ Deprecation plan:
 # 'coinquilino' → roommate
 
 # Constants mapping
-NAMING_GUIDE = {
+from typing import cast
+
+
+NAMING_GUIDE: dict[str, object] = {
     "IT -> EN": {
         "fede": "protagonist",
         "frustrazione": "frustration",
@@ -54,7 +57,8 @@ def get_english_name(italian_name: str) -> str:
     Returns:
         English equivalent or original if no mapping exists
     """
-    return NAMING_GUIDE["IT -> EN"].get(italian_name, italian_name)
+    mapping = cast(dict[str, str], NAMING_GUIDE["IT -> EN"])
+    return mapping.get(italian_name, italian_name)
 
 
 # Example usage in migration:

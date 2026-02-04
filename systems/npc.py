@@ -15,8 +15,8 @@ from models.utils import clamp
 logger = logging.getLogger(__name__)
 
 if TYPE_CHECKING:
-    from main import Game
-    from models import Character
+    from game_protocol import GameProtocol
+    from models.meta import Character
 
 
 @dataclass
@@ -82,7 +82,7 @@ class NPCSystem:
         40  # Raggio collisione in pixel (aumentato per evitare sovrapposizione visiva)
     )
 
-    def __init__(self, game: "Game") -> None:
+    def __init__(self, game: "GameProtocol") -> None:
         """Inizializza il sistema NPC.
 
         Args:
@@ -90,7 +90,7 @@ class NPCSystem:
         """
         self.game = game
         self.npc_states: list[NPCState] = []
-        self.sprites: dict[str, list[pygame.Surface]] = {}
+        self.sprites: dict[str, pygame.Surface] = {}
 
     def _check_collision(self, x: float, y: float, exclude_npc_id: int = -1) -> bool:
         """Check if position collides with player, other NPCs, or room objects.
@@ -113,7 +113,7 @@ class NPCSystem:
 
         # Check collision with player (Federica)
         if hasattr(self.game, "fede") and hasattr(self.game.fede, "body"):
-            if npc_rect.colliderect(self.game.fede.body):
+            if self.game.fede.body is not None and npc_rect.colliderect(self.game.fede.body):
                 return True
 
         # Check collision with other NPCs
@@ -151,6 +151,8 @@ class NPCSystem:
                 continue
 
             # Trova posizione iniziale libera da collisioni
+            x: float | None = None
+            y: float | None = None
             room = getattr(self.game, "room", None)
             if not room:
                 x, y = 250, 250  # Fallback
@@ -186,7 +188,6 @@ class NPCSystem:
                     ),  # CORRIDOR-RIGHT
                 ]
 
-                x = y = None
                 max_attempts = 20
                 for _ in range(max_attempts):
                     zone = random.choice(spawn_zones)
@@ -200,6 +201,8 @@ class NPCSystem:
                 # Se non trovi nulla, usa fallback
                 if x is None or y is None:
                     x, y = room.left + 150, room.top + 150
+
+            assert x is not None and y is not None
 
             npc = NPCState(
                 character=roommate,
@@ -316,7 +319,8 @@ class NPCSystem:
                             "Failed creating placeholder surface for %s: %s", key, e, exc_info=True
                         )
                         placeholder = None
-                    self.sprites[key] = placeholder
+                    if placeholder is not None:
+                        self.sprites[key] = placeholder
             except Exception as e:
                 logger.exception("Unexpected error loading sprite %s: %s", key, e, exc_info=True)
 
@@ -408,16 +412,16 @@ class NPCSystem:
                         "Acqua Minerale",
                     ]
                     cnt = random.randint(2, 4)
-                    cart: list[tuple[str, int]] = []
+                    spesa_cart: list[tuple[str, int]] = []
                     picks = random.sample(common_items, k=min(cnt, len(common_items)))
                     for p in picks:
-                        cart.append((p, 1))
+                        spesa_cart.append((p, 1))
 
                     owner = npc.character.name
                     if hasattr(self.game, "delivery_system"):
                         try:
                             self.game.delivery_system.start_spesa_delivery(
-                                owner=owner, spesa_items=cart
+                                owner=owner, spesa_items=spesa_cart
                             )
                         except Exception as e:
                             logger.debug(
@@ -435,9 +439,8 @@ class NPCSystem:
                 food, nutrition_default, hot_default = choice
                 owner = npc.character.name
                 try:
-                    started = False
                     if hasattr(self.game, "delivery_system"):
-                        started = self.game.delivery_system.start_delivery(food, owner=owner)
+                        self.game.delivery_system.start_delivery(food, owner=owner)
                 except Exception as e:
                     logger.debug("start_delivery raised for %s: %s", owner, e, exc_info=True)
 
@@ -542,14 +545,14 @@ class NPCSystem:
                     owner = npc.character.name
 
                     try:
-                        started = False
+                        # started = False  # UNUSED
                         if hasattr(self.game, "delivery_system"):
-                            started = self.game.delivery_system.start_delivery(food, owner=owner)
+                            self.game.delivery_system.start_delivery(food, owner=owner)
                         # If started, the delivery system will handle charging and arrival.
                         # If not started (insufficient funds or busy), do nothing special.
                     except Exception as e:
                         logger.debug("start_delivery failed for %s: %s", owner, e, exc_info=True)
-                        started = False
+                        # started = False  # UNUSED
 
                     # Reset action regardless; effects will be applied when delivery arrives
                     npc.current_action = "idle"
@@ -586,7 +589,7 @@ class NPCSystem:
                 else:
                     npc.is_moving = False
 
-    def update(self, state: "Game", dt: float) -> list[Intent]:
+    def update(self, state: "GameProtocol", dt: float) -> list[Intent]:
         """Aggiorna movimento casuale degli NPC, emit NPC_MOVE Intent per cambiamenti.
 
         Args:

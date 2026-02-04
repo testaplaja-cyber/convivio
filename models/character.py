@@ -119,6 +119,7 @@ class Federica:
     personality: str = "Socievole"
     favorite_team: str | None = None  # "milan", "inter", "juventus", "udinese", "none"
     traits: list[str] = field(default_factory=list)
+    inventory: list[Item] = field(default_factory=list)
     milano: dict[str, int] = field(
         default_factory=lambda: {
             "M": 1,

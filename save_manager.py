@@ -99,7 +99,8 @@ class SaveManager:
 
         # Generate backup name with timestamp
         timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
-        backup_name = f"{self.save_filename.stem}_{timestamp}{BACKUP_SUFFIX}.json"
+        backup_stem = Path(self.save_filename).stem
+        backup_name = f"{backup_stem}_{timestamp}{BACKUP_SUFFIX}.json"
         backup_path = self.save_dir / backup_name
 
         try:

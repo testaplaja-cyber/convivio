@@ -243,7 +243,7 @@ def open_lottery_stats(lottery: LotteryState, time: TimeState, say_func):
 
     # Ultimi risultati
     lines.append("Ultimi risultati:")
-    for i, (day, matches, winnings, player_nums) in enumerate(lottery.winning_history[-5:], 1):
+    for _i, (day, matches, winnings, _player_nums) in enumerate(lottery.winning_history[-5:], 1):
         day_name = DAYS[day % 7]
         if matches == 0:
             lines.append(f"  {day_name}: niente")

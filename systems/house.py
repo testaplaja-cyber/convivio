@@ -9,7 +9,7 @@ from models.intents import Intent, IntentType
 from models.trait_effects import get_frustration_mult
 
 if TYPE_CHECKING:
-    from main import Game
+    from game_protocol import GameProtocol
 
 
 class HouseSystem:
@@ -24,7 +24,7 @@ class HouseSystem:
     PHASE 7C: Migrated to Intent pattern - emits HOUSE_UPDATE_* Intent.
     """
 
-    def __init__(self, game: "Game") -> None:
+    def __init__(self, game: "GameProtocol") -> None:
         """Inizializza il sistema della casa con riferimento al gioco.
 
         Args:
@@ -32,7 +32,7 @@ class HouseSystem:
         """
         self.game = game
 
-    def update(self, state: "Game", dt: float) -> list[Intent]:
+    def update(self, state: "GameProtocol", dt: float) -> list[Intent]:
         """Aggiorna stato casa (table dirt, window dirt).
 
         NEW (Phase 7C): Returns Intent instead of mutating state directly.

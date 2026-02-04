@@ -29,10 +29,10 @@ class ResourceManager:
         self.assets_root = Path(assets_root) if assets_root else Path(".")
         self._images: dict[str, pygame.Surface] = {}
 
-    def _placeholder(self, w: int = 64, h: int = 64, color=(200, 0, 0)) -> pygame.Surface:
+    def _placeholder(self, w: int = 64, h: int = 64, color=(200, 0, 0)) -> pygame.Surface | None:
         """Create a simple placeholder surface when loading fails."""
         if pg is None:
-            return None  # type: ignore
+            return None
         surf = pg.Surface((w, h))
         surf.fill(color)
         return surf

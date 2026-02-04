@@ -6,7 +6,7 @@ from typing import TYPE_CHECKING
 from models.intents import Intent, IntentType
 
 if TYPE_CHECKING:
-    from core.game_engine import GameEngine
+    from game_protocol import GameProtocol
     from models.pharmacy import Medicine
 
 
@@ -106,7 +106,7 @@ class HealthSystem:
     - Calculate contagion transmission between roommates
     """
 
-    def __init__(self, game: "GameEngine") -> None:
+    def __init__(self, game: "GameProtocol") -> None:
         """Initialize HealthSystem.
 
         Args:
@@ -313,7 +313,7 @@ class HealthSystem:
             npc_name = "BenHi" if person_id == 1 else f"NPC {person_id}"
             _call_queue_popup("Salute", [f"{npc_name} non si sente bene..."])
 
-    def update(self, state: "Game", dt: float) -> list[Intent]:
+    def update(self, state: "GameProtocol", dt: float) -> list[Intent]:
         """Progress all active diseases, emit Intent for insoddisfazione updates.
 
         Args:
@@ -545,7 +545,7 @@ class HealthSystem:
 
         # Add roommate IDs from level
         if hasattr(self.game, "roommates") and self.game.roommates:
-            for idx, roommate in enumerate(self.game.roommates, start=1):
+            for idx, _roommate in enumerate(self.game.roommates, start=1):
                 all_people_ids.add(idx)
 
         # Check contagion to all OTHER people

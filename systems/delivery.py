@@ -19,7 +19,7 @@ from models.intents import Intent, IntentType
 from utils import is_night, weighted_choice
 
 if TYPE_CHECKING:
-    from main import Game
+    from main import Game as GameType
 
 
 class DeliverySystem:
@@ -32,7 +32,7 @@ class DeliverySystem:
     - Gestione timeout e frustrazioni
     """
 
-    def __init__(self, game: "Game") -> None:
+    def __init__(self, game: "GameType") -> None:
         """Inizializza il sistema di consegna con riferimento al gioco.
 
         Args:

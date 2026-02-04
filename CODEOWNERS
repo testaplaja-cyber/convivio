@@ -1,0 +1,7 @@
+# Default code owners
+* @your-team
+
+# Owners for core systems
+/core/ @your-team
+/models/ @your-team
+/tests/ @your-team

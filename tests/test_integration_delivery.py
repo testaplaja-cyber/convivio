@@ -1,4 +1,3 @@
-import random
 
 from main import Game
 from models.intents import IntentType

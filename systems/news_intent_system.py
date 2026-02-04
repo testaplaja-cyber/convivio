@@ -41,7 +41,7 @@ class NewsSystemIntent:
             bool: True se generazione riuscita
         """
         try:
-            day = intent.data.get("day", self.game.time.day)
+            day = intent.payload.get("day", self.game.time.day)
 
             # Delega al news_handler
             if hasattr(self.game, "news_handler") and self.game.news_handler:
@@ -86,7 +86,7 @@ class NewsSystemIntent:
             bool: True se marcato
         """
         try:
-            news_id = intent.data.get("news_id")
+            news_id = intent.payload.get("news_id")
             if not news_id:
                 log_error("NewsSystem", "Missing news_id in intent")
                 return False

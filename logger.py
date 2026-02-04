@@ -12,12 +12,19 @@ Usage:
     log_info("Game", "Game started")
     log_error("Systems", f"NPC system failed: {e}")
 """
+from typing import TYPE_CHECKING
+
+if TYPE_CHECKING:
+    pass
+
+
 
 from datetime import datetime
 from enum import Enum
 import logging
 from pathlib import Path
 import sys
+from typing import Any
 
 
 class LogLevel(Enum):
@@ -174,7 +181,7 @@ def configure_python_logging(
     )
 
     # Root logger config
-    handlers = []
+    handlers: list[logging.Handler] = []
 
     use_console = ENABLE_CONSOLE if console is None else console
     use_file = ENABLE_FILE if file_path is None else (file_path is not None)
@@ -191,14 +198,15 @@ def configure_python_logging(
 
     if use_file and (file_path or LOG_FILE):
         fp = file_path or LOG_FILE
-        try:
-            fh = logging.FileHandler(fp, encoding="utf-8")
-            fh.setLevel(py_level)
-            fh.setFormatter(formatter)
-            handlers.append(fh)
-        except Exception:
-            # If file handler can't be created, fallback to console only
-            pass
+        if fp is not None:
+            try:
+                fh = logging.FileHandler(fp, encoding="utf-8")
+                fh.setLevel(py_level)
+                fh.setFormatter(formatter)
+                handlers.append(fh)
+            except Exception:
+                # If file handler can't be created, fallback to console only
+                pass
 
     logging.basicConfig(level=py_level, handlers=handlers)
 
@@ -232,7 +240,7 @@ def log_intent_applied(intent_type: str, handler_result: str = "ok") -> None:
     log_debug("Intents", f"[APPLY] {intent_type} → {handler_result}")
 
 
-def log_state_mutation(attribute: str, old_value: any, new_value: any) -> None:
+def log_state_mutation(attribute: str, old_value: Any, new_value: Any) -> None:
     """Log state mutation."""
     log_debug("State", f"[MUTATE] {attribute}: {old_value} → {new_value}")
 

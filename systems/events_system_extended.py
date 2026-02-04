@@ -14,7 +14,7 @@ import random
 from typing import TYPE_CHECKING, Any
 
 if TYPE_CHECKING:
-    from main import Game
+    from main import Game as GameType
 
 
 class EventCategory(Enum):
@@ -464,7 +464,7 @@ SEASONAL_DISEASES = {
 
 
 def check_seasonal_disease_trigger(
-    game: "Game",
+    game: "GameType",
     person_id: int,
     nerbo_stat: int,
     traits: list[str],
@@ -532,7 +532,7 @@ def check_seasonal_disease_trigger(
 class SeasonalDiseaseSystem:
     """Manages seasonal disease triggering for all characters."""
 
-    def __init__(self, game: "Game"):
+    def __init__(self, game: "GameType"):
         """Initialize seasonal disease system.
 
         Args:

@@ -7,7 +7,7 @@ from models import clamp
 from models.intents import Intent, IntentType
 
 if TYPE_CHECKING:
-    from main import Game
+    from game_protocol import GameProtocol
 
 
 class NeedsSystem:
@@ -22,7 +22,7 @@ class NeedsSystem:
     PHASE 7D: Migrated to Intent pattern - emits NEEDS_UPDATE_* Intent.
     """
 
-    def __init__(self, game: "Game") -> None:
+    def __init__(self, game: "GameProtocol") -> None:
         """Inizializza il sistema dei bisogni con riferimento al gioco.
 
         Args:
@@ -30,7 +30,7 @@ class NeedsSystem:
         """
         self.game = game
 
-    def update(self, state: "Game", dt: float) -> list[Intent]:
+    def update(self, state: "GameProtocol", dt: float) -> list[Intent]:
         """Aggiorna i bisogni di Federica.
 
         NEW (Phase 7D): Returns Intent instead of mutating state directly.

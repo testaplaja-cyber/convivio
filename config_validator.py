@@ -12,6 +12,7 @@ Extends: config/constants.py
 Validates: All game configuration values
 """
 
+from collections.abc import Callable
 from pathlib import Path
 import sys
 from typing import Any
@@ -68,7 +69,7 @@ class ValidationRule:
         """
         self.name: str = name
         self.value: Any = value
-        self.constraints: list[tuple[callable, str]] = []
+        self.constraints: list[tuple[Callable[[Any], bool], str]] = []
         self.errors: list[str] = []
 
     def must_be_positive(self) -> "ValidationRule":

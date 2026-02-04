@@ -2,11 +2,19 @@
 
 from __future__ import annotations
 
+from typing import TYPE_CHECKING
+
+if TYPE_CHECKING:
+    from game_protocol import GameProtocol
+
 
 class AnimationMixin:
-    """Animation helpers for player character."""
+    """Animation helpers for player character.
 
-    def _update_animation(self, dt: float) -> None:
+    Note: Implementer (Game class) must conform to GameProtocol for proper typing.
+    """
+
+    def _update_animation(self: GameProtocol, dt: float) -> None:
         """Update character animation state.
 
         Handles idle bobbing animation when not in dialogue.
@@ -26,7 +34,7 @@ class AnimationMixin:
             # Altrimenti idle con bobbing
             self._animate_idle(dt)
 
-    def _animate_idle(self, dt: float) -> None:
+    def _animate_idle(self: GameProtocol, dt: float) -> None:
         """Idle animation with gentle vertical bobbing.
 
         Creates smooth sinusoidal movement at 0.5 Hz with 3px amplitude.

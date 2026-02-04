@@ -4,19 +4,25 @@ from __future__ import annotations
 
 import logging
 import random
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from config import DAYS, WEATHER_CHANGE_MAX_GAME_MIN, WEATHER_CHANGE_MIN_GAME_MIN
 from models.food import FoodItem
 from models.utils import fmt_time, load_save, save_state
 
+if TYPE_CHECKING:
+    from game_protocol import GameProtocol
+
 logger = logging.getLogger(__name__)
 
 
 class PersistenceMixin:
-    """Save/load helpers for Game class."""
+    """Save/load helpers for Game class.
 
-    def _load_persistent(self):
+    Note: Implementer (Game class) must conform to GameProtocol for proper typing.
+    """
+
+    def _load_persistent(self: GameProtocol):
         saved = load_save()
         self.rare.flags = dict(saved.get("rare", {}))
 
@@ -189,7 +195,7 @@ class PersistenceMixin:
         except Exception as e:
             logger.debug("Failed to load news state from slot: %s", e, exc_info=True)
 
-    def _save_persistent(self):
+    def _save_persistent(self: GameProtocol):
         # Info to show in save slot menu
         day_name = DAYS[self.time.day]
         time_str = fmt_time(self.time.minutes)
@@ -270,7 +276,7 @@ class PersistenceMixin:
         }
         save_state(payload)
 
-    def _load_from_slot_data(self, saved: dict[str, Any]):
+    def _load_from_slot_data(self: GameProtocol, saved: dict[str, Any]):
         """Load game state from a save slot data dictionary"""
         # Load rare events
         r = saved.get("rare", {})
@@ -430,16 +436,16 @@ class PersistenceMixin:
         self.bank.saldo = float(b.get("saldo", self.bank.saldo))
         self.bank.ultimo_movimento = str(b.get("ultimo_movimento", self.bank.ultimo_movimento))
         self.bank.history = []
-        for it in b.get("history", []):
+        for hist_entry in b.get("history", []):
             try:
-                t = str(it[0])
-                amt = float(it[1])
-                reason = str(it[2])
+                t = str(hist_entry[0])
+                amt = float(hist_entry[1])
+                reason = str(hist_entry[2])
                 self.bank.history.append((t, amt, reason))
             except (ValueError, IndexError, TypeError) as e:
                 logger.debug(
                     "Skipping corrupted bank history entry %s: %s",
-                    it,
+                    hist_entry,
                     e,
                     exc_info=True,
                 )
@@ -451,16 +457,16 @@ class PersistenceMixin:
         self.news.last_sports_check_day = int(n.get("last_sports_check_day", -1))
         self.news.milan_last_result = str(n.get("milan_last_result", "")) or None
         self.news.articles = []
-        for it in n.get("articles", []):
+        for article_entry in n.get("articles", []):
             try:
-                headline = str(it[0])
-                category = str(it[1])
-                timestamp = float(it[2])
+                headline = str(article_entry[0])
+                category = str(article_entry[1])
+                timestamp = float(article_entry[2])
                 self.news.articles.append((headline, category, timestamp))
             except Exception as e:
                 logger.debug(
                     "Skipping corrupted news article entry %s: %s",
-                    it,
+                    article_entry,
                     e,
                     exc_info=True,
                 )

@@ -1,5 +1,7 @@
 """Metodi helper per dialoghi NPC iniziati."""
 
+from models.game_events import Choice
+
 # Aggiungi questi metodi alla classe Game in main.py
 
 
@@ -32,8 +34,8 @@ def _open_npc_dialogue(self, npc_name: str) -> None:
     affinity = 50.0  # Default
     if hasattr(self, "social_system"):
         for edge in self.social_system.state.relationships.values():
-            if (edge.person_a_name == self.fede.name and edge.person_b_name == npc_name) or (
-                edge.person_a_name == npc_name and edge.person_b_name == self.fede.name
+            if (edge.person_a == self.fede.name and edge.person_b == npc_name) or (
+                edge.person_a == npc_name and edge.person_b == self.fede.name
             ):
                 affinity = edge.affinity_score
                 break
@@ -62,17 +64,13 @@ def _handle_npc_response(self, npc_name: str, response) -> None:
     # Aggiorna affinity
     if hasattr(self, "social_system"):
         for edge in self.social_system.state.relationships.values():
-            if (edge.person_a_name == self.fede.name and edge.person_b_name == npc_name) or (
-                edge.person_a_name == npc_name and edge.person_b_name == self.fede.name
+            if (edge.person_a == self.fede.name and edge.person_b == npc_name) or (
+                edge.person_a == npc_name and edge.person_b == self.fede.name
             ):
                 edge.affinity_score = max(
                     0, min(100, edge.affinity_score + response.affinity_delta)
                 )
 
-                # Ricalcola convivenza level
-                from systems.social_system import affinity_to_convivenza
-
-                edge.convivenza = affinity_to_convivenza(edge.affinity_score)
                 break
 
     # Aggiorna frustrazione player

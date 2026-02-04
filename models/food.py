@@ -38,6 +38,7 @@ class FoodItem:
     correct_ingredients: bool = True
     is_raw: bool = False
     is_hot: bool = False
+    owner: str | None = None
 
     def effective_quality(self, current_game_min: float) -> int:
         """Calculate effective quality based on age and storage.

@@ -110,7 +110,7 @@ class SocialState:
         """Decay moods and reset to neutral when expired."""
         if delta_minutes <= 0:
             return
-        for person, mood_state in self.moods.items():
+        for _person, mood_state in self.moods.items():
             mood_state.remaining_minutes -= delta_minutes
             if mood_state.remaining_minutes <= 0:
                 mood_state.mood = MoodType.NEUTRAL
@@ -211,7 +211,7 @@ class SocialState:
 
     def _update_mood_flags(self) -> None:
         """Update mood flags based on convivenza levels."""
-        for person_a, edge in list(self.relationships.items()):
+        for _person_a, edge in list(self.relationships.items()):
             if edge.convivenza == ConvivenzaLevel.BELLIGERANT:
                 self.set_mood(edge.person_a, MoodType.IRRITATO, 10)
                 self.set_mood(edge.person_b, MoodType.IRRITATO, 10)
