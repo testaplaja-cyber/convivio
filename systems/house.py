@@ -70,7 +70,8 @@ class HouseSystem:
                         Intent(
                             intent_type=IntentType.HOUSE_UPDATE_TABLE_DIRT,
                             payload={
-                                "frustrazione_delta": PASSIVE_FRU_CRUST * trait_fru_mult,  # Meticoloso: +50%
+                                "frustrazione_delta": PASSIVE_FRU_CRUST
+                                * trait_fru_mult,  # Meticoloso: +50%
                                 "popup_msg": popup_msg,
                             },
                             source="house_system",
@@ -82,7 +83,8 @@ class HouseSystem:
                         Intent(
                             intent_type=IntentType.HOUSE_UPDATE_TABLE_DIRT,
                             payload={
-                                "frustrazione_delta": PASSIVE_FRU_DIRTY * trait_fru_mult,  # Meticoloso: +50%
+                                "frustrazione_delta": PASSIVE_FRU_DIRTY
+                                * trait_fru_mult,  # Meticoloso: +50%
                                 "popup_msg": None,
                             },
                             source="house_system",

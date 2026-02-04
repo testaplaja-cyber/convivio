@@ -1,6 +1,5 @@
-import os
-import json
-from models import save_state, load_save
+
+from models import load_save, save_state
 
 
 def test_save_and_load_roundtrip(tmp_path):
@@ -10,7 +9,7 @@ def test_save_and_load_roundtrip(tmp_path):
     # write using save_state by monkeypatching SAVE_PATH
     import models
 
-    orig = getattr(models, 'SAVE_PATH', None)
+    orig = getattr(models, "SAVE_PATH", None)
     models.SAVE_PATH = str(save_path)
 
     try:
@@ -20,6 +19,6 @@ def test_save_and_load_roundtrip(tmp_path):
         assert loaded.get("rare", {}).get("a") == 1
     finally:
         if orig is None:
-            delattr(models, 'SAVE_PATH')
+            delattr(models, "SAVE_PATH")
         else:
             models.SAVE_PATH = orig

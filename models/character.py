@@ -1,8 +1,8 @@
 """Character models: Federica, needs, personality, MILANO stats."""
 
 from dataclasses import dataclass, field
-
 import logging
+
 import pygame
 
 logger = logging.getLogger(__name__)
@@ -154,7 +154,14 @@ class Federica:
                     try:
                         self.milano[str(k)] = int(v)
                     except Exception as e:
-                        logger.debug("Failed parsing milano value %s=%s for %s: %s", k, v, self.name, e, exc_info=True)
+                        logger.debug(
+                            "Failed parsing milano value %s=%s for %s: %s",
+                            k,
+                            v,
+                            self.name,
+                            e,
+                            exc_info=True,
+                        )
                 # update milano_profile dataclass
                 try:
                     self.milano_profile = MILANO(
@@ -166,7 +173,9 @@ class Federica:
                         opportunismo=int(self.milano.get("O", 1)),
                     )
                 except Exception as e:
-                    logger.debug("Failed to update milano_profile for %s: %s", self.name, e, exc_info=True)
+                    logger.debug(
+                        "Failed to update milano_profile for %s: %s", self.name, e, exc_info=True
+                    )
             # if loader returned an archetype, prefer it
             if isinstance(arche, str) and arche:
                 self.archetype = arche
@@ -176,7 +185,9 @@ class Federica:
 
         # Compute archetype from traits + milano if not already set
         try:
-            if not (isinstance(self.archetype, str) and self.archetype and self.archetype != "Nessuno"):
+            if not (
+                isinstance(self.archetype, str) and self.archetype and self.archetype != "Nessuno"
+            ):
                 self.archetype = compute_archetype(self.traits, self.milano)
         except Exception as e:
             logger.debug("compute_archetype failed for %s: %s", self.name, e, exc_info=True)

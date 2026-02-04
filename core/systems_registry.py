@@ -8,8 +8,8 @@ REFACTORING (2026-02-02):
 """
 
 import inspect
-from typing import Any, Protocol
 import logging
+from typing import Any, Protocol
 
 logger = logging.getLogger(__name__)
 
@@ -152,7 +152,9 @@ class SystemsRegistry:
                                 if isinstance(legacy_result, list):
                                     all_intents.extend(legacy_result)
                             except Exception as e:
-                                logger.exception("Legacy update(dt) failed for %s: %s", name, e, exc_info=True)
+                                logger.exception(
+                                    "Legacy update(dt) failed for %s: %s", name, e, exc_info=True
+                                )
                     except TypeError:
                         # Signature introspection may be stale; try legacy call
                         try:
@@ -160,7 +162,12 @@ class SystemsRegistry:
                             if isinstance(legacy_result, list):
                                 all_intents.extend(legacy_result)
                         except Exception as e:
-                            logger.exception("Fallback legacy update(dt) after TypeError failed for %s: %s", name, e, exc_info=True)
+                            logger.exception(
+                                "Fallback legacy update(dt) after TypeError failed for %s: %s",
+                                name,
+                                e,
+                                exc_info=True,
+                            )
                 else:  # Old-style: update(dt) → None
                     try:
                         result = system.update(dt)
@@ -173,7 +180,12 @@ class SystemsRegistry:
                             if isinstance(result, list):
                                 all_intents.extend(result)
                         except Exception as e:
-                            logger.exception("Fallback new-style update(state, dt) failed for %s: %s", name, e, exc_info=True)
+                            logger.exception(
+                                "Fallback new-style update(state, dt) failed for %s: %s",
+                                name,
+                                e,
+                                exc_info=True,
+                            )
             except Exception as e:
                 logger.exception("Error updating system %s: %s", name, e, exc_info=True)
                 continue

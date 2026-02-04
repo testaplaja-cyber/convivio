@@ -48,7 +48,7 @@ class NeedsSystem:
         # Check for disease modifiers
         disease_hunger_mult = 1.0
         disease_sleep_mult = 1.0
-        
+
         if hasattr(state, "health_system") and hasattr(state, "fede"):
             active_diseases = state.health_system.get_active_diseases(0)  # Player is person_id 0
             if active_diseases:

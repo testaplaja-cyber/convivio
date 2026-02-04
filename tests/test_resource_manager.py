@@ -1,11 +1,11 @@
-import os
+
 from core.resource_manager import ResourceManager
 
 
 def test_load_missing_image_returns_placeholder(tmp_path, monkeypatch):
     # Ensure pygame is importable but creates Surfaces; if not, skip
     try:
-        import pygame
+        pass
     except Exception:
         pytest.skip("pygame not available")
 
@@ -21,7 +21,7 @@ def test_load_missing_image_returns_placeholder(tmp_path, monkeypatch):
 
 def test_caching_of_loaded_placeholder(tmp_path):
     try:
-        import pygame
+        pass
     except Exception:
         pytest.skip("pygame not available")
 

@@ -6,8 +6,8 @@ game actions are applied.
 Intent → apply_intent() → state mutation
 """
 
-from typing import Any
 import logging
+from typing import Any
 
 from config.constants import DAILY_MEALS_REQUIRED
 from models.intents import Intent, IntentType
@@ -377,7 +377,8 @@ class IntentRouter:
                                 try:
                                     npc_state.needs.frustrazione = max(
                                         0.0,
-                                        getattr(npc_state.needs, "frustrazione", 0.0) + frustrazione,
+                                        getattr(npc_state.needs, "frustrazione", 0.0)
+                                        + frustrazione,
                                     )
                                 except Exception as e2:
                                     logger.exception(
@@ -426,7 +427,9 @@ class IntentRouter:
                                 )
                                 try:
                                     npc_state.needs.frustrazione = max(
-                                        0.0, getattr(npc_state.needs, "frustrazione", 0.0) + frustrazione
+                                        0.0,
+                                        getattr(npc_state.needs, "frustrazione", 0.0)
+                                        + frustrazione,
                                     )
                                 except Exception as e2:
                                     logger.exception(

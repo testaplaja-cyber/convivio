@@ -1,11 +1,10 @@
 """Game progression meta: character and level definitions."""
 
-import random
 from dataclasses import dataclass, field
 import logging
+import random
 
 from models.archetypes import TRAITS, compute_archetype
-
 
 logger = logging.getLogger(__name__)
 
@@ -51,7 +50,14 @@ class Character:
                     try:
                         self.milano[str(k)] = int(v)
                     except Exception as e:
-                        logger.debug("Failed parsing milano value %s=%s for %s: %s", k, v, self.name, e, exc_info=True)
+                        logger.debug(
+                            "Failed parsing milano value %s=%s for %s: %s",
+                            k,
+                            v,
+                            self.name,
+                            e,
+                            exc_info=True,
+                        )
             # compute archetype (loader may have returned a computed archetype)
             self.archetype = (
                 arche
@@ -60,7 +66,12 @@ class Character:
             )
         except Exception as e:
             # Fall back to local computation on any error
-            logger.debug("Error loading traits for %s, computing archetype locally: %s", self.name, e, exc_info=True)
+            logger.debug(
+                "Error loading traits for %s, computing archetype locally: %s",
+                self.name,
+                e,
+                exc_info=True,
+            )
             self.archetype = compute_archetype(self.traits, self.milano)
 
 

@@ -15,9 +15,9 @@ Usage:
 
 from datetime import datetime
 from enum import Enum
+import logging
 from pathlib import Path
 import sys
-import logging
 
 
 class LogLevel(Enum):
@@ -154,14 +154,24 @@ def set_console_output(enabled: bool) -> None:
     ENABLE_CONSOLE = enabled
 
 
-def configure_python_logging(level: LogLevel | None = None, *, file_path: Path | None = None, console: bool | None = None) -> None:
+def configure_python_logging(
+    level: LogLevel | None = None, *, file_path: Path | None = None, console: bool | None = None
+) -> None:
     """Configure the standard Python `logging` module to match this logger settings.
 
     This helps modules using `logging.getLogger(__name__)` to produce consistent
     output and to respect the global settings defined in this module.
     """
     lvl = level or CURRENT_LEVEL
-    py_level = logging.DEBUG if lvl == LogLevel.DEBUG else logging.INFO if lvl == LogLevel.INFO else logging.WARNING if lvl == LogLevel.WARNING else logging.ERROR
+    py_level = (
+        logging.DEBUG
+        if lvl == LogLevel.DEBUG
+        else (
+            logging.INFO
+            if lvl == LogLevel.INFO
+            else logging.WARNING if lvl == LogLevel.WARNING else logging.ERROR
+        )
+    )
 
     # Root logger config
     handlers = []
@@ -169,7 +179,9 @@ def configure_python_logging(level: LogLevel | None = None, *, file_path: Path |
     use_console = ENABLE_CONSOLE if console is None else console
     use_file = ENABLE_FILE if file_path is None else (file_path is not None)
 
-    formatter = logging.Formatter("%(asctime)s [%(levelname)s] [%(name)15s] %(message)s", datefmt="%Y-%m-%d %H:%M:%S")
+    formatter = logging.Formatter(
+        "%(asctime)s [%(levelname)s] [%(name)15s] %(message)s", datefmt="%Y-%m-%d %H:%M:%S"
+    )
 
     if use_console:
         ch = logging.StreamHandler()

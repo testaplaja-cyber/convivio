@@ -1,14 +1,22 @@
 """Game engine: core orchestration, game loop, and state management."""
 
 import logging
+from pathlib import Path
 import random
 from typing import Any
-from pathlib import Path
 
 import pygame
 
+from config import (
+    DAILY_MEALS_REQUIRED,
+    DAILY_SLEEP_REQUIRED_HOURS,
+    EVENT_CHECK_MAX_REAL_SECONDS,
+    EVENT_CHECK_MIN_REAL_SECONDS,
+)
+from core.intent_router import IntentRouter
+from core.resource_manager import ResourceManager
+from core.systems_registry import SystemsRegistry
 from data_food import RECIPES
-from config import EVENT_CHECK_MIN_REAL_SECONDS, EVENT_CHECK_MAX_REAL_SECONDS, DAILY_MEALS_REQUIRED, DAILY_SLEEP_REQUIRED_HOURS
 
 # Import meta (level/character) models from models package
 from models.archetypes import compute_archetype
@@ -36,8 +44,6 @@ from models.meta import LEVELS, generate_random_roommates
 from systems.dialogue_system import DialogueSystem
 from systems.events_system_extended import event_system as extended_event_system
 from systems.social_system import SocialSystem
-
-from core.resource_manager import ResourceManager
 
 logger = logging.getLogger(__name__)
 
@@ -70,7 +76,7 @@ class GameEngine:
         # Try init audio but warn on failure instead of silencing
         try:
             pygame.mixer.init()
-        except Exception as e:
+        except Exception:
             logger.exception("Audio init failed, continuing without audio", exc_info=True)
 
         pygame.display.set_caption(
@@ -90,6 +96,10 @@ class GameEngine:
 
         # Resource manager for images
         self.rm = ResourceManager(assets_root=Path("assets"))
+
+        # Intent-based architecture
+        self.systems_registry = SystemsRegistry()
+        self.intent_router = IntentRouter(self)
 
         # initialize subsystems and assets
         self.init_state()
@@ -289,7 +299,7 @@ class GameEngine:
         try:
             self.fridge.seed_if_empty(self.time.minutes)
             self.pantry.seed_if_empty(self.time.minutes)
-        except Exception as e:
+        except Exception:
             logger.exception("Seeding storage failed", exc_info=True)
 
         # Runtime
@@ -300,10 +310,14 @@ class GameEngine:
         self.blackout_timer = 0.0
 
         self.event_cooldown = 0.0
-        self.next_event_check = random.uniform(EVENT_CHECK_MIN_REAL_SECONDS, EVENT_CHECK_MAX_REAL_SECONDS)
+        self.next_event_check = random.uniform(
+            EVENT_CHECK_MIN_REAL_SECONDS, EVENT_CHECK_MAX_REAL_SECONDS
+        )
 
         self.extended_event_timer = 0.0
-        self.next_extended_event_check = random.uniform(EVENT_CHECK_MIN_REAL_SECONDS, EVENT_CHECK_MAX_REAL_SECONDS)
+        self.next_extended_event_check = random.uniform(
+            EVENT_CHECK_MIN_REAL_SECONDS, EVENT_CHECK_MAX_REAL_SECONDS
+        )
 
         self.events = self._build_events()
 
@@ -316,6 +330,7 @@ class GameEngine:
         """Initialize external subsystems and handlers with graceful fallbacks."""
         try:
             from handlers.lottery_handler import LotteryHandler
+            from handlers.menu_handler import MenuHandler
             from handlers.news_handler import NewsHandler
             from models.gym import GymSystem
             from models.hospital import HospitalSystem
@@ -324,8 +339,10 @@ class GameEngine:
             from systems.health import HealthSystem
             from systems.house import HouseSystem
             from systems.needs import NeedsSystem
+            from systems.npc import NPCSystem
             from systems.weather import WeatherSystem
 
+            self.menu_handler = MenuHandler(self)
             self.news_handler = NewsHandler(self)
             self.lottery_handler = LotteryHandler(self)
             self.delivery_system = DeliverySystem(self)
@@ -337,11 +354,21 @@ class GameEngine:
             self.health_system = HealthSystem(self)
             self.gym_system = GymSystem(game=self)
             self.hospital_system = HospitalSystem(game=self)
+            self.npc_system = NPCSystem(self)
 
             # Social and dialogue
             self.social_system = SocialSystem()
             self.dialogue_system = DialogueSystem()
             self.extended_events = extended_event_system
+
+            # Register systems with systems_registry for Intent-based updates
+            self.systems_registry.register("delivery", self.delivery_system, priority=10)
+            self.systems_registry.register("house", self.house_system, priority=20)
+            self.systems_registry.register("needs", self.needs_system, priority=30)
+            self.systems_registry.register("weather", self.weather_system, priority=40)
+            self.systems_registry.register("events", self.events_system, priority=50)
+            self.systems_registry.register("health", self.health_system, priority=60)
+
         except Exception as e:
             logger.exception("Failed to initialize some subsystems: %s", e, exc_info=True)
 
@@ -362,7 +389,9 @@ class GameEngine:
             try:
                 fw, fh = front.get_size()
             except Exception as e:
-                logger.debug("Failed to get federica_front size, using fallback: %s", e, exc_info=True)
+                logger.debug(
+                    "Failed to get federica_front size, using fallback: %s", e, exc_info=True
+                )
                 fw, fh = 64, 64
         else:
             fw, fh = 64, 64
@@ -378,7 +407,9 @@ class GameEngine:
             for yy in range(self.room.y + padding, self.room.bottom - fh - padding, 60):
                 for xx in range(self.room.x + padding, self.room.right - fw - padding, 60):
                     candidate = pygame.Rect(xx, yy, fw, fh)
-                    if not any(o.get("solid") and candidate.colliderect(o["rect"]) for o in self.objects):
+                    if not any(
+                        o.get("solid") and candidate.colliderect(o["rect"]) for o in self.objects
+                    ):
                         spawn_rect = candidate
                         break
                 if spawn_rect:
@@ -388,6 +419,13 @@ class GameEngine:
             spawn_rect = pygame.Rect(self.room.centerx - fw // 2, self.room.y + 250, fw, fh)
 
         self.fede.body = spawn_rect
+
+        # Initialize NPCs after assets are loaded
+        if hasattr(self, "npc_system"):
+            try:
+                self.npc_system.initialize_npcs()
+            except Exception:
+                logger.exception("NPC initialization failed", exc_info=True)
 
     def add_timed_effect(self, effect: TimedEffect) -> None:
         """Aggiunge o rinnova un effetto temporaneo.

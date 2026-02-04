@@ -2,9 +2,8 @@
 
 import random
 
-from core.resource_manager import ResourceManager
-
 from config import DAYS, LOTTERY_TICKET_COST
+from core.resource_manager import ResourceManager
 from models import Choice, LotteryState, TimeState
 
 # Resource manager for UI assets (uses project `assets/` folder)

@@ -1,20 +1,20 @@
+import logging
 import math
 import random
 import sys
 from typing import Any
 
 import pygame
-import logging
 
 # Configure unified logging early
 import logger as logcfg
+
 logcfg.configure_python_logging()
 
 # Module logger
 logger = logging.getLogger(__name__)
 
 # Import AudioManager
-from audio_manager import SOUND_DEFINITIONS, AudioManager
 
 # Import colors and constants from config
 from config import (
@@ -24,13 +24,20 @@ from config import (
     DAYS,
     DIM,
     DOOR_COL,
+    EVENT_BASE_PROB_DAY,
+    EVENT_BASE_PROB_NIGHT,
+    EVENT_CHECK_MAX_REAL_SECONDS,
+    EVENT_CHECK_MIN_REAL_SECONDS,
+    EVENT_COOLDOWN_REAL_SECONDS,
+    FORCED_EVENT_EVERY_GAME_MINUTES,
     FPS,
     GAME_MINUTES_PER_REAL_SECOND,
+    LOTTERY_DRAW_DAYS,
+    LOTTERY_DRAW_HOUR,
     MUTED,
     OBJ_PASS,
     OBJ_SOLID,
     PANEL,
-    REAL_SECONDS_PER_GAME_MINUTE,
     ROOM_COL,
     SHOWER_COL,
     TABLE_CLEAN,
@@ -38,13 +45,13 @@ from config import (
     TABLE_DIRTY,
     TEXT,
     WC_COL,
+    WEATHER_CHANGE_MAX_GAME_MIN,
+    WEATHER_CHANGE_MIN_GAME_MIN,
     WINDOW_COL,
 )
 
 # Import GameEngine from core
 from core.game_engine import GameEngine
-from core.intent_router import IntentRouter
-from core.systems_registry import SystemsRegistry
 from data_food import (
     ALTRO_EFFECTS,
     ALTRO_MENU,
@@ -53,10 +60,11 @@ from data_food import (
     RAW_EDIBLE_INGREDIENTS,
     RECIPES,
 )
+from game.animation import AnimationMixin
+from game.mixins import MenuAndSystemDelegatesMixin
+from game.persistence import PersistenceMixin
 
 # Import handlers
-from handlers.menu_handler import MenuHandler
-
 # Import character models from models package
 from models.character import Item
 
@@ -69,7 +77,7 @@ from models.game_events import Choice, EventContext, GameEvent
 from models.game_state import TimedEffect
 
 # Import meta (level/character) models from models package
-from models.meta import LEVELS, Character, Level
+from models.meta import LEVELS
 
 # Import utility functions from models package
 from models.utils import (
@@ -84,75 +92,14 @@ from models.utils import (
 )
 
 # Import systems
-from systems.affari_tuoi import AffariTuoiSystem
-from systems.cooking import CookingSystem
-from systems.dialogue_system import DialogueSystem
-from systems.events_system_extended import StatsGatedEventSystem
-from systems.npc import NPCSystem
-from systems.social_menu import SocialMenu
-from systems.social_system import ConvivenzaLevel, SocialSystem, convivenza_from_score
-from systems.social_ui import SocialUI
-from ui.phone_controller import PhoneController
+from systems.social_system import convivenza_from_score
 from utils import weighted_choice
 
 # =========================================================
 # CONFIG CONTINUED (imports from config.py above)
 # =========================================================
-DELIVERY_MEAN_REAL_SECONDS = 4.0
-DELIVERY_MIN_REAL_SECONDS = 2.0
-DELIVERY_MAX_REAL_SECONDS = 12.0
-
-DELIVERY_WAIT_GAME_MINUTES = 10.0
-DELIVERY_WAIT_REAL_SECONDS = DELIVERY_WAIT_GAME_MINUTES * REAL_SECONDS_PER_GAME_MINUTE  # 30s real
-
-DELIVERY_FEE_MIN = 10.0
-DELIVERY_FEE_MAX = 15.0
-
-# Food quality model
-# 0=low, 1=mid, 2=high. Effective quality decays over time, slower in fridge.
-FOOD_DECAY_MINUTES_PER_QUALITY = 220.0
-FOOD_DECAY_FRIDGE_MULT = 0.38
-FOOD_DECAY_WRONG_LOCATION_MULT = 3.0  # 3x faster decay if stored in wrong place
-
-# Events
-EVENT_CHECK_MIN_REAL_SECONDS = 30.0
-EVENT_CHECK_MAX_REAL_SECONDS = 60.0
-EVENT_COOLDOWN_REAL_SECONDS = 60.0
-EVENT_BASE_PROB_DAY = 0.22
-EVENT_BASE_PROB_NIGHT = 0.30
-
-FORCED_EVENT_EVERY_GAME_HOURS = 5
-FORCED_EVENT_EVERY_GAME_MINUTES = FORCED_EVENT_EVERY_GAME_HOURS * 60  # 300
-
-# News
-NEWS_CHECK_FREQUENCY_MINUTES = 120  # Check for new articles every game-time hours
-SPORTS_NEWS_WEEKEND_PROB = 0.50  # 50% chance of sports news on weekend
-MILAN_MOOD_WIN = 0.15  # +15% morale reduction (negative frustration)
-MILAN_MOOD_LOSS = -0.15  # -15% morale (positive frustration)
-MILAN_MOOD_DRAW = 0.05  # ±5% random
-
-# Lottery
-LOTTERY_TICKET_COST = 3.0
-LOTTERY_NUMBERS_COUNT = 6
-LOTTERY_DRAW_DAYS = [0, 2, 4]  # Lunedì, Mercoledì, Venerdì
-LOTTERY_DRAW_HOUR = 20  # Ora estrazione (game time)
-LOTTERY_WINNINGS = {
-    4: 650.0,
-    5: 8000.0,
-    6: 1000000.0,  # Win finale - livello completato
-}
-
-# House dirt / escalation (tavolo)
-DIRT_TICK_REAL_SECONDS = 45.0
-PASSIVE_FRU_DIRTY = 0.01
-PASSIVE_FRU_CRUST = 0.03
-
-# Weather / window
-WEATHER_CHANGE_MIN_GAME_MIN = 180
-WEATHER_CHANGE_MAX_GAME_MIN = 360
-
-# Save
-SAVE_PATH = "save_state.json"
+# NOTE: All game constants now imported from config.constants
+# Keeping only UI-specific layout constants below
 
 # =========================================================
 # UI LAYOUT CONSTANTS
@@ -197,12 +144,13 @@ BLACKOUT_OVERLAY_ALPHA = 150  # Transparency for blackout overlay
 # Local duplicate `ROOMMATES_LEVEL_*` and `PROTAGONIST_LEVEL_*` definitions
 # were removed to keep `main.py` slim and canonicalize data access.
 
+
 # =========================================================
 # HELPER FUNCTIONS (extracted to models.utils)
 # =========================================================
 # GAME - Now inherits from GameEngine in core/
 # =========================================================
-class Game(GameEngine):
+class Game(MenuAndSystemDelegatesMixin, AnimationMixin, PersistenceMixin, GameEngine):
     """Game class: wrapper around GameEngine with all game methods.
 
     FASE 7 REFACTORING: Core initialization and orchestration moved to GameEngine.
@@ -224,514 +172,37 @@ class Game(GameEngine):
 
         log_info("Game", "Game initialization starting...")
 
-        # Delegate all initialization to GameEngine
+        # Call parent GameEngine init
         super().__init__(selected_level)
 
-        # NEW: Initialize Intent-based architecture components (Phase 6)
-        self.phone_controller = PhoneController(self)
-        self.systems_registry = SystemsRegistry()
-        self.intent_router = IntentRouter(self)
+    def run_with_intents(self, frames: int = 1) -> list:
+        """Run game loop for specified frames and return collected intents.
 
-        # Initialize audio system
-        self.audio_manager = AudioManager(enabled=True)
-        self._init_audio()
-
-        # PHASE A: Initialize SaveManager
-        from save_manager import SaveManager
-
-        self.save_manager = SaveManager()
-
-        # Initialize cooking system
-        self.cooking_system = CookingSystem(self)
-
-        # Initialize NPC system
-        self.npc_system = NPCSystem(self)
-        self.npc_system.initialize_npcs()
-
-        # Initialize Affari Tuoi system
-        self.affari_tuoi_system = AffariTuoiSystem(self)
-
-        # Initialize Social System (NEW: Phase 4 - Social Ecosystem Integration)
-        self.social_system = SocialSystem()
-
-        # Initialize Dialogue System (NEW: Phase 4 Part 2 - Dialogue Integration)
-        self.dialogue_system = DialogueSystem()
-
-        # Initialize Extended Events System (NEW: Phase 4 Part 3 - Event System Integration)
-        self.extended_events = StatsGatedEventSystem()
-        self.last_event_check_hour = 0  # Track last hour we checked for events
-
-        # Ludopatici L4: tracciamento schedine giornaliere
-        self.ludopatici_last_day = -1
-
-        # Initialize Seasonal Disease System (automatic disease triggering)
-        from systems.events_system_extended import SeasonalDiseaseSystem
-
-        self.seasonal_disease_system = SeasonalDiseaseSystem(self)
-
-        # Initialize Social UI (NEW: Phase 7 - UI Display)
-        small_font = pygame.font.Font(None, UI_FONT_SIZE_SMALL)
-        self.social_ui = SocialUI(font=self.font, small_font=small_font)
-
-        # Initialize Social Menu (NEW: Social Interaction System)
-        self.social_menu = SocialMenu(font=self.font)
-        self.nearby_npc: str | None = None  # Nome NPC vicino
-
-        # Initialize StreamPlus subscription (streaming service)
-        self.streamplus_active = False
-
-        # Initialize Menu Handler (REFACTORING FASE 1)
-        self.menu_handler = MenuHandler(self)
-
-        # Register all systems after they've been created above
-        self._register_systems()
-
-    def _init_audio(self) -> None:
-        """Carica tutti i file audio del gioco."""
-        for sound_name, filepath in SOUND_DEFINITIONS.items():
-            self.audio_manager.load_sound(sound_name, filepath)
-
-        # Initialize tooltip state
-        self.tooltip_object_id: str | None = None  # Currently hovered object
-        self.tooltip_alpha: int = 0  # Fade animation for tooltip
-
-    def _register_systems(self) -> None:
-        """Register all game systems with the registry in priority order.
-
-        Each system is registered with a priority value that determines
-        execution order in the update loop. Lower values execute first.
-        """
-        # Time system (always first, drives everything)
-        if getattr(self, "time_system", None) is not None:
-            self.systems_registry.register("time", self.time_system, priority=10)
-
-        # Weather system (depends on time)
-        if getattr(self, "weather_system", None) is not None:
-            self.systems_registry.register("weather", self.weather_system, priority=20)
-
-        # House system (environment updates)
-        if getattr(self, "house_system", None) is not None:
-            self.systems_registry.register("house", self.house_system, priority=30)
-
-        # Needs system (character state)
-        if getattr(self, "needs_system", None) is not None:
-            self.systems_registry.register("needs", self.needs_system, priority=40)
-
-        # Health system (depends on needs)
-        if getattr(self, "health_system", None) is not None:
-            self.systems_registry.register("health", self.health_system, priority=45)
-
-        # Delivery system (food management)
-        if getattr(self, "delivery_system", None) is not None:
-            self.systems_registry.register("delivery", self.delivery_system, priority=50)
-
-        # Cooking system
-        if getattr(self, "cooking_system", None) is not None:
-            self.systems_registry.register("cooking", self.cooking_system, priority=60)
-
-        # News system (generates events)
-        if getattr(self, "news_system", None) is not None:
-            self.systems_registry.register("news", self.news_system, priority=70)
-
-        # Lottery system
-        if getattr(self, "lottery_system", None) is not None:
-            self.systems_registry.register("lottery", self.lottery_system, priority=75)
-
-        # Social system (relationships, convivenza, factions) - PHASE 4
-        if getattr(self, "social_system", None) is not None:
-            self.systems_registry.register("social", self.social_system, priority=78)
-
-        # Dialogue system (stats-gated, context-aware conversations) - PHASE 4 PART 2
-        if getattr(self, "dialogue_system", None) is not None:
-            self.systems_registry.register("dialogue", self.dialogue_system, priority=79)
-
-        # Extended events system (stats/traits gated random events) - PHASE 4 PART 3
-        if getattr(self, "extended_events", None) is not None:
-            self.systems_registry.register("events_extended", self.extended_events, priority=80)
-
-        # Seasonal disease system (automatic disease triggering)
-        if getattr(self, "seasonal_disease_system", None) is not None:
-            self.systems_registry.register(
-                "seasonal_diseases", self.seasonal_disease_system, priority=81
-            )
-
-        # NPC system (character interactions)
-        if getattr(self, "npc_system", None) is not None:
-            self.systems_registry.register("npc", self.npc_system, priority=82)
-
-        # Affari Tuoi system (game logic)
-        if getattr(self, "affari_tuoi_system", None) is not None:
-            self.systems_registry.register("affari_tuoi", self.affari_tuoi_system, priority=85)
-
-        # Events system (processes accumulated intents)
-        if getattr(self, "events_system", None) is not None:
-            self.systems_registry.register("events", self.events_system, priority=90)
-
-    def run_with_intents(self, frames: int = 1, dt: float = 1.0) -> list:
-        """Run a lightweight intent-driven loop for `frames` iterations.
-
-        This method is a backward-compatible shim used by tests to exercise
-        the new Intent-based flow without launching the full game loop.
+        This is a test helper method that runs the game loop without rendering
+        and collects all intents generated by systems.
 
         Args:
-            frames: Number of update frames to run (default: 1)
-            dt: Delta time passed to systems (game minutes or unit expected by systems)
+            frames: Number of frames to run
 
         Returns:
-            List of Intent objects produced during the run.
+            List of Intent objects collected from all systems
         """
-        produced = []
-        for _ in range(max(1, int(frames))):
-            try:
-                intents = self.systems_registry.update_all(state=self, dt=dt)
-                if intents:
-                    produced.extend(intents)
-                    # Route intents through the IntentRouter if available
-                    if hasattr(self, "intent_router") and self.intent_router:
-                        try:
-                            self.intent_router.apply_batch(intents)
-                        except Exception as e:
-                            logger.exception("IntentRouter.apply_batch failed: %s", e, exc_info=True)
-            except Exception as e:
-                # Don't raise from this shim; tests expect a simple call
-                logger.exception("run_with_intents encountered an exception: %s", e, exc_info=True)
+        all_intents = []
 
-        return produced
+        for _ in range(frames):
+            dt = 1.0 / FPS  # Fixed timestep for testing
+            self.real_elapsed += dt
+            dt_game_minutes = dt * GAME_MINUTES_PER_REAL_SECOND
+            self.time.minutes += dt_game_minutes
 
-    def _init_world_items(self):
-        """Inizializza gli oggetti nel mondo"""
-        tavolo = next((o for o in self.objects if o["id"] == "tavolo"), None)
-        if not tavolo:
-            return
-        wallet = Item(
-            "Portafoglio",
-            "wallet",
-            "Contiene la carta d'identità",
-            False,
-            pygame.Rect(tavolo["rect"].x + 30, tavolo["rect"].y + 10, 40, 20),
-        )
-        keys = Item(
-            "Chiavi di casa",
-            "keys",
-            "Le chiavi di casa",
-            False,
-            pygame.Rect(tavolo["rect"].x + 120, tavolo["rect"].y + 15, 30, 15),
-        )
-        self.world_items = [wallet, keys]
+            # Collect intents from all systems
+            system_intents = self.systems_registry.update_all(self, dt_game_minutes)
+            if system_intents:
+                all_intents.extend(system_intents)
+                # Apply intents through router
+                self.intent_router.apply_batch(system_intents)
 
-    def _take_item(self, item: Item):
-        """Prende un oggetto dal tavolo e lo mette in inventario"""
-        if item.in_inventory:
-            return
-        item.in_inventory = True
-        self.fede.inventory.append(item)
-        self.say_fede(f"Prendo {item.name.lower()}", [Choice("Chiudi", "CLOSE")])
-
-    def _check_stats_gated_events(self) -> None:
-        """Check and trigger stats-gated random events (every game hour).
-
-        Events trigger based on:
-        - M.I.L.A.N.O. stats (e.g., High Nerbo avoids illness)
-        - Traits (e.g., Gourmet gets culinary joy)
-        - Frustration level
-        - Time of day
-        """
-        current_hour = int(self.time.minutes // 60)
-
-        # Only check once per hour
-        if current_hour == self.last_event_check_hour:
-            return
-
-        self.last_event_check_hour = current_hour
-
-        # Check if any event should trigger
-        event = self.extended_events.check_events(
-            character_name=self.fede.name,
-            milano=self.fede.milano,
-            traits=set(self.fede.traits),
-            frustration=self.fede.needs.frustrazione,
-            current_time_minute=self.time.minutes,
-        )
-
-        if not event:
-            return
-
-        # Execute event and apply consequences
-        changes = self.extended_events.execute_event(
-            event=event,
-            character_name=self.fede.name,
-            milano=self.fede.milano,
-            game_state={"game": self},
-        )
-
-        # Apply stat changes
-        for stat_name, delta in changes["stat_changes"].items():
-            if stat_name == "fame":
-                self.fede.needs.meals_today = max(0.0, self.fede.needs.meals_today + delta / 100.0)
-            elif stat_name == "sonno":
-                self.fede.needs.sleep_today_hours = max(
-                    0.0, self.fede.needs.sleep_today_hours + delta / 100.0
-                )
-
-        # Apply frustration change
-        if changes["frustration_delta"] != 0:
-            self.fede.add_frustrazione(changes["frustration_delta"])
-
-        # Apply money change
-        if changes["money_delta"] != 0:
-            self.bank.earn(changes["money_delta"], "Evento casuale")
-
-        # Apply affinity changes
-        for npc_name, affinity_delta in changes["affinity_changes"].items():
-            if hasattr(self, "social_system") and self.social_system:
-                self.social_system.state.modify_affinity(self.fede.name, npc_name, affinity_delta)
-
-        # Show popup with event
-        outcome = event.get_outcome(self.fede.milano)
-        self.queue_popup(
-            "Evento",
-            [
-                f"{event.name}",
-                f"{outcome.description}",
-            ],
-        )
-
-    def _check_proximity_dialogues(self) -> None:
-        """Check proximity to NPCs and auto-trigger context-aware dialogues.
-
-        Evaluates game state to determine dialogue context:
-        - DIRTY_TABLE: table dirt > 30
-        - FOOD_QUALITY: after eating (last meal quality)
-        - GREETING: time-based (morning/evening)
-        - CONFLICT: high frustration (> 60)
-        """
-        if not hasattr(self, "npc_system") or not hasattr(self, "dialogue_system"):
-            return
-
-        # Proximity threshold (in tiles)
-        PROXIMITY_DISTANCE = 3.0
-
-        # Determine current context from game state
-        context = None
-        if hasattr(self, "table") and self.table.dirt > 30:
-            from systems.dialogue_system import DialogueContext
-
-            context = DialogueContext.DIRTY_TABLE
-        elif self.fede.needs.frustrazione > 60:
-            from systems.dialogue_system import DialogueContext
-
-            context = DialogueContext.CONFLICT
-        elif int(self.time.minutes // 60) in (7, 8, 19, 20):  # Morning/evening
-            from systems.dialogue_system import DialogueContext
-
-            context = DialogueContext.GREETING
-        else:
-            return  # No active context
-
-        # Check each NPC for proximity
-        for npc_state in self.npc_system.npc_states:
-            npc = npc_state.character
-
-            # Calculate distance
-            dx = self.fede.position[0] - npc.position[0]
-            dy = self.fede.position[1] - npc.position[1]
-            distance = (dx * dx + dy * dy) ** 0.5
-
-            if distance > PROXIMITY_DISTANCE:
-                continue
-
-            # Get convivenza level
-            convivenza = ConvivenzaLevel.CIVIL
-            if hasattr(self, "social_system"):
-                for edge in self.social_system.state.relationships.values():
-                    if (
-                        edge.person_a_name == self.fede.name and edge.person_b_name == npc.name
-                    ) or (edge.person_a_name == npc.name and edge.person_b_name == self.fede.name):
-                        convivenza = edge.convivenza
-                        break
-
-            # Try to get a dialogue
-            dialogue = self.dialogue_system.get_dialogue(
-                context=context,
-                speaker_name=npc.name,
-                speaker_milano=npc.milano,
-                speaker_traits=npc.traits,
-                convivenza=convivenza,
-            )
-
-            if dialogue:
-                # Apply affinity changes with trait volatility
-                if hasattr(self, "social_system") and dialogue.affinity_delta != 0:
-                    from models.trait_effects import get_trait_effects
-
-                    # Apply affinity_volatility (Emotiva: 1.8x swings)
-                    volatility_mult = get_trait_effects(self.fede.traits, "affinity_volatility")
-                    modified_affinity = dialogue.affinity_delta * volatility_mult
-
-                    self.social_system.state.modify_affinity(
-                        self.fede.name, npc.name, modified_affinity
-                    )
-
-                # Apply frustration change
-                if dialogue.frustration_delta != 0:
-                    self.fede.add_frustrazione(dialogue.frustration_delta)
-
-                # Show dialogue popup
-                self.queue_popup(
-                    f"{npc.name}",
-                    [dialogue.text],
-                )
-
-                # Set cooldown
-                dialogue_id = f"{context.name}_{npc.name}"
-                self.dialogue_system.trigger_dialogue(dialogue, dialogue_id, cooldown=50)
-
-                # Only trigger one dialogue per frame
-                break
-
-    def _open_social_menu(self, npc_name: str) -> None:
-        """Apre il menu di socializzazione con un NPC.
-
-        Args:
-            npc_name: Nome dell'NPC con cui interagire
-        """
-        # Ottieni livello convivenza attuale
-        edge_key = f"{self.fede.name}-{npc_name}"
-        convivenza_level = ConvivenzaLevel.CIVIL  # Default
-
-        if hasattr(self, "social_system"):
-            for edge in self.social_system.state.relationships.values():
-                if (edge.person_a_name == self.fede.name and edge.person_b_name == npc_name) or (
-                    edge.person_a_name == npc_name and edge.person_b_name == self.fede.name
-                ):
-                    convivenza_level = edge.convivenza
-                    break
-
-        # Prepara stats del player per check requisiti
-        player_stats = {
-            "multitasking": self.fede.milano.get("M", 1),
-            "intuito": self.fede.milano.get("I", 1),
-            "leadership": self.fede.milano.get("L", 1),
-            "ambizione": self.fede.milano.get("A", 1),
-            "nerbo": self.fede.milano.get("N", 1),
-            "opportunismo": self.fede.milano.get("O", 1),
-        }
-
-        # Apri menu
-        self.social_menu.open(npc_name, convivenza_level, player_stats)
-
-    def _execute_social_action(self, action_config) -> None:
-        """Esegue un'azione sociale selezionata dal menu.
-
-        Args:
-            action_config: SocialActionConfig dell'azione selezionata
-        """
-        from systems.social_menu import SocialAction
-
-        npc_name = self.social_menu.target_npc_name
-        if not npc_name:
-            return
-
-        # Determina successo (alcune azioni possono fallire)
-        success = True
-        if action_config.fail_dialogue:
-            # Roll probabilità base convivenza
-            import random
-
-            edge_key = f"{self.fede.name}-{npc_name}"
-            affinity = 50.0  # Default
-
-            if hasattr(self, "social_system"):
-                for edge in self.social_system.state.relationships.values():
-                    if (
-                        edge.person_a_name == self.fede.name and edge.person_b_name == npc_name
-                    ) or (edge.person_a_name == npc_name and edge.person_b_name == self.fede.name):
-                        affinity = edge.affinity_score
-                        break
-
-            # 50% base + affinity/2 (max 100%)
-            success_chance = min(100, 50 + affinity / 2)
-            success = random.random() * 100 < success_chance
-
-        # Mostra dialogo risultato
-        dialogue_text = action_config.success_dialogue if success else action_config.fail_dialogue
-        self.say(npc_name, [dialogue_text], [Choice("Ok", "CLOSE")])
-
-        # Applica effetti se successo
-        if success and hasattr(self, "social_system"):
-            # Build relationship key (alphabetically sorted)
-            person_a = min(self.fede.name, npc_name)
-            person_b = max(self.fede.name, npc_name)
-            relationship_key = f"{person_a}:{person_b}"
-
-            edge = self.social_system.state.relationships.get(relationship_key)
-            if edge:
-                # Calculate compatibility multiplier based on traits
-                from models.archetypes import calculate_trait_compatibility
-                from models.trait_effects import get_trait_effects
-
-                # Get NPC character
-                npc_character = None
-                for roommate in self.roommates:
-                    if roommate.name == npc_name:
-                        npc_character = roommate
-                        break
-
-                # Base affinity change
-                affinity_change = action_config.affinity_delta
-
-                # Apply trait compatibility multiplier if NPC found
-                if npc_character:
-                    compatibility_modifier = calculate_trait_compatibility(
-                        traits_a=self.fede.traits,
-                        traits_b=npc_character.traits,
-                        archetype_a=self.fede.archetype,
-                        archetype_b=npc_character.archetype,
-                    )
-
-                    # Se compatibility_modifier è positivo (+2 per trait compatibile),
-                    # le azioni positive hanno effetto amplificato
-                    # Se negativo (-3 per trait incompatibile), l'effetto è ridotto
-                    if affinity_change > 0:
-                        # Azioni positive: amplifica se compatibili
-                        multiplier = 1.0 + (compatibility_modifier * 0.05)  # +5% per ogni +1 compat
-                    else:
-                        # Azioni negative: amplificate se incompatibili
-                        multiplier = 1.0 - (
-                            compatibility_modifier * 0.05
-                        )  # più danno se incompatibili
-
-                    affinity_change *= max(0.5, min(2.0, multiplier))  # Clamp tra 0.5x e 2.0x
-
-                # Apply affinity_volatility (Emotiva: 1.8x swings)
-                volatility_mult = get_trait_effects(self.fede.traits, "affinity_volatility")
-                affinity_change *= volatility_mult
-
-                # Aggiorna affinity
-                edge.affinity_score = max(0, min(100, edge.affinity_score + affinity_change))
-
-                # Ricalcola convivenza level
-                from systems.social_system import convivenza_from_score
-
-                edge.convivenza = convivenza_from_score(edge.affinity_score)
-
-            # Aggiorna frustration player
-            self.fede.needs.frustrazione = max(
-                0, min(100, self.fede.needs.frustrazione + action_config.frustration_delta)
-            )
-
-            # Azioni speciali
-            if action_config.action == SocialAction.SHARE_MEAL:
-                # Consuma cibo se disponibile
-                self.fede.needs.fame = max(0, self.fede.needs.fame - 15)
-
-            elif action_config.action == SocialAction.SHARE_RESOURCES:
-                # Trasferisci denaro
-                if self.bank.balance >= 50:
-                    self.bank.balance -= 50
-                    # NPC lo apprezza ancora di più
-                    if edge:
-                        edge.affinity_score = min(100, edge.affinity_score + 5)
+        return all_intents
 
     def _check_npc_want_talk(self) -> None:
         """Check se un NPC vicino vuole parlare e apri dialogo."""
@@ -1010,12 +481,24 @@ class Game(GameEngine):
                         try:
                             fi.owner = owner
                         except Exception as e:
-                            logger.debug("Failed to restore owner for fridge item %s: %s", it_dict.get('name'), e, exc_info=True)
+                            logger.debug(
+                                "Failed to restore owner for fridge item %s: %s",
+                                it_dict.get("name"),
+                                e,
+                                exc_info=True,
+                            )
                 except Exception as e:
-                    logger.debug("Error reading owner field for fridge item: %s — %s", it_dict, e, exc_info=True)
+                    logger.debug(
+                        "Error reading owner field for fridge item: %s — %s",
+                        it_dict,
+                        e,
+                        exc_info=True,
+                    )
                 items.append(fi)
             except Exception as e:
-                logger.debug("Failed to restore FoodItem from save entry %s: %s", it_dict, e, exc_info=True)
+                logger.debug(
+                    "Failed to restore FoodItem from save entry %s: %s", it_dict, e, exc_info=True
+                )
         self.fridge.items = items
 
         # Load lottery state
@@ -1036,14 +519,22 @@ class Game(GameEngine):
                 player_nums = list(item[3]) if len(item) > 3 else []
                 self.lottery.winning_history.append((day, matches, winnings, player_nums))
             except (ValueError, IndexError, TypeError) as e:
-                logger.debug("Skipping corrupted lottery history entry %s: %s", item, e, exc_info=True)
+                logger.debug(
+                    "Skipping corrupted lottery history entry %s: %s", item, e, exc_info=True
+                )
 
         # Ripristina frequenze
         for num_str, count in lot.get("number_frequency", {}).items():
             try:
                 self.lottery.number_frequency[int(num_str)] = int(count)
             except (ValueError, TypeError) as e:
-                logger.debug("Invalid lottery number_frequency entry %s:%s — %s", num_str, count, e, exc_info=True)
+                logger.debug(
+                    "Invalid lottery number_frequency entry %s:%s — %s",
+                    num_str,
+                    count,
+                    e,
+                    exc_info=True,
+                )
 
         # Ripristina biglietti NPC e contatori sblocchi
         self.lottery.npc_tickets = []
@@ -1078,7 +569,9 @@ class Game(GameEngine):
                     reason = str(it[2])
                     self.bank.history.append((t, amt, reason))
                 except (ValueError, IndexError, TypeError) as e:
-                    logger.debug("Skipping corrupted bank history entry %s: %s", it, e, exc_info=True)
+                    logger.debug(
+                        "Skipping corrupted bank history entry %s: %s", it, e, exc_info=True
+                    )
             if len(self.bank.history) > 10:
                 self.bank.history = self.bank.history[-10:]
         except Exception as e:
@@ -1097,7 +590,9 @@ class Game(GameEngine):
                     timestamp = float(it[2])
                     self.news.articles.append((headline, category, timestamp))
                 except Exception as e:
-                    logger.debug("Skipping corrupted news article entry %s: %s", it, e, exc_info=True)
+                    logger.debug(
+                        "Skipping corrupted news article entry %s: %s", it, e, exc_info=True
+                    )
             if len(self.news.articles) > 10:
                 self.news.articles = self.news.articles[-10:]
         except Exception as e:
@@ -1231,7 +726,12 @@ class Game(GameEngine):
                 it.stored_in_fridge = bool(it_dict.get("stored_in_fridge", False))
                 items.append(it)
             except Exception as e:
-                logger.debug("Failed to restore fridge FoodItem from slot entry %s: %s", it_dict, e, exc_info=True)
+                logger.debug(
+                    "Failed to restore fridge FoodItem from slot entry %s: %s",
+                    it_dict,
+                    e,
+                    exc_info=True,
+                )
         self.fridge.items = items
 
         # Load pantry
@@ -1250,7 +750,12 @@ class Game(GameEngine):
                 it.stored_in_fridge = bool(it_dict.get("stored_in_fridge", False))
                 pantry_items.append(it)
             except Exception as e:
-                logger.debug("Failed to restore pantry FoodItem from slot entry %s: %s", it_dict, e, exc_info=True)
+                logger.debug(
+                    "Failed to restore pantry FoodItem from slot entry %s: %s",
+                    it_dict,
+                    e,
+                    exc_info=True,
+                )
         self.pantry.items = pantry_items
 
         # Load lottery
@@ -1268,13 +773,21 @@ class Game(GameEngine):
                 player_nums = list(item[3]) if len(item) > 3 else []
                 self.lottery.winning_history.append((day, matches, winnings, player_nums))
             except Exception as e:
-                logger.debug("Skipping corrupted winning_history entry %s: %s", item, e, exc_info=True)
+                logger.debug(
+                    "Skipping corrupted winning_history entry %s: %s", item, e, exc_info=True
+                )
 
         for num_str, count in lot.get("number_frequency", {}).items():
             try:
                 self.lottery.number_frequency[int(num_str)] = int(count)
             except Exception as e:
-                logger.debug("Invalid lottery number_frequency entry %s:%s — %s", num_str, count, e, exc_info=True)
+                logger.debug(
+                    "Invalid lottery number_frequency entry %s:%s — %s",
+                    num_str,
+                    count,
+                    e,
+                    exc_info=True,
+                )
 
         # Load bank
         b = saved.get("bank", {})
@@ -1288,7 +801,9 @@ class Game(GameEngine):
                     r = str(item[2])
                     self.bank.history.append((t, a, r))
                 except Exception as e:
-                    logger.debug("Skipping corrupted bank history entry %s: %s", item, e, exc_info=True)
+                    logger.debug(
+                        "Skipping corrupted bank history entry %s: %s", item, e, exc_info=True
+                    )
             if len(self.bank.history) > 10:
                 self.bank.history = self.bank.history[-10:]
         except Exception as e:
@@ -1306,7 +821,9 @@ class Game(GameEngine):
                     t = float(item[2])
                     self.news.articles.append((h, c, t))
                 except Exception as e:
-                    logger.debug("Skipping corrupted news article entry %s: %s", item, e, exc_info=True)
+                    logger.debug(
+                        "Skipping corrupted news article entry %s: %s", item, e, exc_info=True
+                    )
             if len(self.news.articles) > 10:
                 self.news.articles = self.news.articles[-10:]
         except Exception as e:
@@ -1576,112 +1093,6 @@ class Game(GameEngine):
     def open_borsa_saves(self):
         """Delega al menu_handler"""
         self.menu_handler.open_borsa_saves()
-
-    def open_phone_inventory(self):
-        """Delega al menu_handler"""
-        self.menu_handler.open_phone_inventory()
-
-    def open_phone_bank(self):
-        """Delega al menu_handler"""
-        self.menu_handler.open_phone_bank()
-
-    def generate_news(self) -> tuple[str, float]:
-        """Delega al news_handler"""
-        return self.news_handler.generate_news()
-
-    def generate_sports_news(self) -> tuple[str, float]:
-        """Delega al news_handler"""
-        return self.news_handler.generate_sports_news()
-
-    def open_phone_news(self):
-        """Delega al news_handler"""
-        self.news_handler.open_phone_news()
-
-    def inspect_item(self, idx: int):
-        """Delega al menu_handler"""
-        self.menu_handler.inspect_item(idx)
-
-    def open_lottery_stats(self):
-        """Delega al menu_handler"""
-        self.menu_handler.open_lottery_stats()
-
-    def open_phone_saves(self):
-        """Delega al menu_handler"""
-        self.menu_handler.open_phone_saves()
-
-    def show_affari_tuoi_channel(self) -> None:
-        """Delega al menu_handler"""
-        self.menu_handler.show_affari_tuoi_channel()
-
-    def show_news_menu(self):
-        """Delega al menu_handler"""
-        self.menu_handler.show_news_menu()
-
-    def show_news_viewer(self, news_type: str = "general"):
-        """Delega al menu_handler"""
-        self.menu_handler.show_news_viewer(news_type)
-
-    # -----------------------------
-    # -----------------------------
-    # Delivery
-    # -----------------------------
-    def update_weather(self) -> None:
-        """Update weather conditions by delegating to weather system.
-
-        Handles weather changes, transitions between states (sunny/cloudy/rain/etc.).
-        """
-        self.weather_system.update_weather()
-
-    def update_window_dirt(self, dt_game_minutes: float) -> None:
-        """Update window dirt accumulation by delegating to house system.
-
-        Args:
-            dt_game_minutes: Time elapsed in game minutes.
-        """
-        self.house_system.update_window_dirt(dt_game_minutes)
-
-    # -----------------------------
-    # Animation update
-    # -----------------------------
-    def _update_animation(self, dt: float) -> None:
-        """Update character animation state.
-
-        Handles idle bobbing animation when not in dialogue.
-
-        Args:
-            dt: Delta time in real seconds.
-        """
-        fede = self.fede
-        fede.animation_timer += dt
-
-        # Determina automaticamente lo stato basato su cosa sta facendo
-        if self.dialogue.open:
-            # Se sta parlando o in dialogo, no movimento
-            if fede.animation_state == "idle":
-                self._animate_idle(dt)
-        else:
-            # Altrimenti idle con bobbing
-            self._animate_idle(dt)
-
-    def _animate_idle(self, dt: float) -> None:
-        """Idle animation with gentle vertical bobbing.
-
-        Creates smooth sinusoidal movement at 0.5 Hz with 3px amplitude.
-
-        Args:
-            dt: Delta time in real seconds.
-        """
-        fede = self.fede
-
-        # NOTE: Bobbing animation uses sinusoidal movement for smooth visual effect
-        # Frequency and amplitude configurable via UI constants (CHAR_BOB_*)
-        bobbing_freq = CHAR_BOB_FREQUENCY  # Hz (from UI constants)
-        amplitude = CHAR_BOB_AMPLITUDE  # pixels (from UI constants)
-        fede.animation_timer = fede.animation_timer % (1.0 / bobbing_freq)
-
-        # Sinusoide per movimento fluido
-        progress = fede.animation_timer * bobbing_freq * 2 * math.pi
-        fede.bob_offset = amplitude * math.sin(progress)
 
     def _update_dialogue_fade(self, dt: float) -> None:
         """Update dialogue fade in/out animation.
@@ -2128,7 +1539,12 @@ class Game(GameEngine):
 
                 return True
             except Exception as e:
-                logger.exception("attempt_steal_from_person_spesa failed for %s: %s", owner_name, e, exc_info=True)
+                logger.exception(
+                    "attempt_steal_from_person_spesa failed for %s: %s",
+                    owner_name,
+                    e,
+                    exc_info=True,
+                )
                 return False
 
     def attempt_steal_from_pending(self, owner_name: str) -> bool:
@@ -2183,12 +1599,16 @@ class Game(GameEngine):
             try:
                 fi.owner = owner_name
             except Exception as e:
-                logger.exception("Failed to assign owner %s to stolen FoodItem: %s", owner_name, e, exc_info=True)
+                logger.exception(
+                    "Failed to assign owner %s to stolen FoodItem: %s", owner_name, e, exc_info=True
+                )
             try:
                 self.fridge.add_item(fi)
             except Exception as e:
                 # fallback: append to fede.inventory as Item
-                logger.exception("Fridge.add_item failed for stolen item %s: %s", item_name, e, exc_info=True)
+                logger.exception(
+                    "Fridge.add_item failed for stolen item %s: %s", item_name, e, exc_info=True
+                )
                 from models.character import Item as WorldItem
 
                 it = WorldItem(item_name, "food", "", True, None)
@@ -2217,7 +1637,12 @@ class Game(GameEngine):
                         edge = self.social_system.state.relationships[key]
                         edge.affinity_score = max(0.0, edge.affinity_score - 20.0)
                 except Exception as e:
-                    logger.exception("Failed applying social penalty for %s during npc steal: %s", owner_name, e, exc_info=True)
+                    logger.exception(
+                        "Failed applying social penalty for %s during npc steal: %s",
+                        owner_name,
+                        e,
+                        exc_info=True,
+                    )
 
                 # Increase owner's frustrazione if NPC present
                 try:
@@ -2229,7 +1654,12 @@ class Game(GameEngine):
                         if npc_state:
                             npc_state.needs.add_frustrazione(1.5)
                 except Exception as e:
-                    logger.exception("Failed to add frustrazione to NPC %s during npc steal: %s", owner_name, e, exc_info=True)
+                    logger.exception(
+                        "Failed to add frustrazione to NPC %s during npc steal: %s",
+                        owner_name,
+                        e,
+                        exc_info=True,
+                    )
 
                 if hasattr(self, "queue_popup"):
                     self.queue_popup(
@@ -2238,7 +1668,9 @@ class Game(GameEngine):
 
             return True
         except Exception as e:
-            logger.exception("attempt_steal_from_pending failed for %s: %s", owner_name, e, exc_info=True)
+            logger.exception(
+                "attempt_steal_from_pending failed for %s: %s", owner_name, e, exc_info=True
+            )
             return False
 
     def npc_attempt_steal(self, npc_name: str) -> bool:
@@ -2278,7 +1710,9 @@ class Game(GameEngine):
                 try:
                     item_name, qty = d.spesa_items.pop(0)
                 except Exception as e:
-                    logger.exception("Failed to pop item from pending for npc %s: %s", npc_name, e, exc_info=True)
+                    logger.exception(
+                        "Failed to pop item from pending for npc %s: %s", npc_name, e, exc_info=True
+                    )
                     return False
                 # Put into npc's person_spesa
                 self.person_spesa.setdefault(npc_name, []).append((item_name, qty))
@@ -2295,7 +1729,12 @@ class Game(GameEngine):
                             if owner_state:
                                 owner_state.needs.add_frustrazione(1.5)
                     except Exception as e:
-                        logger.exception("Failed to add frustrazione to owner %s after npc steal: %s", getattr(d, 'owner', None), e, exc_info=True)
+                        logger.exception(
+                            "Failed to add frustrazione to owner %s after npc steal: %s",
+                            getattr(d, "owner", None),
+                            e,
+                            exc_info=True,
+                        )
                 return True
 
             if target[0] == "stored":
@@ -2318,7 +1757,13 @@ class Game(GameEngine):
                             edge = self.social_system.state.relationships[key]
                             edge.affinity_score = max(0.0, edge.affinity_score - 18.0)
                     except Exception as e:
-                        logger.exception("Failed applying social penalty for stored steal %s->%s: %s", npc_name, owner, e, exc_info=True)
+                        logger.exception(
+                            "Failed applying social penalty for stored steal %s->%s: %s",
+                            npc_name,
+                            owner,
+                            e,
+                            exc_info=True,
+                        )
                     try:
                         owner_state = None
                         npc_sys = getattr(self, "npc_system", None)
@@ -2329,12 +1774,19 @@ class Game(GameEngine):
                             if owner_state:
                                 owner_state.needs.add_frustrazione(1.2)
                     except Exception as e:
-                        logger.exception("Failed to add frustrazione to owner %s after stored steal: %s", owner, e, exc_info=True)
+                        logger.exception(
+                            "Failed to add frustrazione to owner %s after stored steal: %s",
+                            owner,
+                            e,
+                            exc_info=True,
+                        )
                 return True
 
             return False
         except Exception as e:
-            logger.exception("npc_attempt_steal top-level failure for %s: %s", npc_name, e, exc_info=True)
+            logger.exception(
+                "npc_attempt_steal top-level failure for %s: %s", npc_name, e, exc_info=True
+            )
             return False
 
         # Altrimenti, è un delivery normale
@@ -2808,7 +2260,7 @@ class Game(GameEngine):
                         except Exception as e:
                             logger.exception(
                                 "Failed reading owner for fridge item %s: %s",
-                                getattr(it, 'name', None),
+                                getattr(it, "name", None),
                                 e,
                                 exc_info=True,
                             )
@@ -3496,7 +2948,9 @@ class Game(GameEngine):
                 owner, idx = data
                 self.attempt_steal_from_person_spesa(owner, int(idx))
             except Exception as e:
-                logger.exception("STEAL_FROM_PERSON_SPESA action failed for data %s: %s", data, e, exc_info=True)
+                logger.exception(
+                    "STEAL_FROM_PERSON_SPESA action failed for data %s: %s", data, e, exc_info=True
+                )
             return
 
         if action == "VIEW_PENDING":
@@ -3506,7 +2960,9 @@ class Game(GameEngine):
                 # Use existing attempt_steal_from_pending
                 self.attempt_steal_from_pending(owner)
             except Exception as e:
-                logger.exception("VIEW_PENDING action failed for data %s: %s", data, e, exc_info=True)
+                logger.exception(
+                    "VIEW_PENDING action failed for data %s: %s", data, e, exc_info=True
+                )
             return
 
         if action == "PHONE_ALTRO_MENU":
@@ -4261,7 +3717,7 @@ class Game(GameEngine):
                     except Exception as e:
                         logger.exception(
                             "Failed reading owner for fridge eat item %s: %s",
-                            getattr(it, 'name', None),
+                            getattr(it, "name", None),
                             e,
                             exc_info=True,
                         )
@@ -4371,7 +3827,7 @@ class Game(GameEngine):
                 except Exception as e:
                     logger.exception(
                         "Failed reading owner for inventory item %s: %s",
-                        getattr(item, 'name', None),
+                        getattr(item, "name", None),
                         e,
                     )
                     owner_label = ""
@@ -5968,16 +5424,18 @@ class Game(GameEngine):
         # Highlight hovered object or item
         hovered = self._hovered_object()
         if hovered:
-                try:
-                    hr = (
-                        hovered.get("rect")
-                        if isinstance(hovered, dict) and hovered.get("rect")
-                        else hovered["rect"]
-                    )
-                    outline = pygame.Rect(hr.x - 4, hr.y - 4, hr.w + 8, hr.h + 8)
-                    pygame.draw.rect(self.screen, (255, 200, 80), outline, 2)
-                except Exception as e:
-                    logger.exception("Rendering hovered outline failed for %s: %s", hovered, e, exc_info=True)
+            try:
+                hr = (
+                    hovered.get("rect")
+                    if isinstance(hovered, dict) and hovered.get("rect")
+                    else hovered["rect"]
+                )
+                outline = pygame.Rect(hr.x - 4, hr.y - 4, hr.w + 8, hr.h + 8)
+                pygame.draw.rect(self.screen, (255, 200, 80), outline, 2)
+            except Exception as e:
+                logger.exception(
+                    "Rendering hovered outline failed for %s: %s", hovered, e, exc_info=True
+                )
 
         # Render world items (oggetti sul tavolo)
         for item in self.world_items:

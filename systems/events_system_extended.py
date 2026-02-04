@@ -7,10 +7,10 @@ Consequences affect gameplay mechanics differently based on character stats.
 Includes seasonal disease triggering system.
 """
 
-import random
 from collections.abc import Callable
 from dataclasses import dataclass, field
 from enum import Enum
+import random
 from typing import TYPE_CHECKING, Any
 
 if TYPE_CHECKING:
@@ -409,10 +409,10 @@ EVENT_BATHROOM_EMERGENCY = StatsGatedEvent(
 
 def get_season_from_month(month: int) -> str:
     """Get season name from month (1-12).
-    
+
     Args:
         month: Month number (1-12)
-        
+
     Returns:
         Season name: "Inverno", "Primavera", "Estate", "Autunno"
     """
@@ -471,43 +471,43 @@ def check_seasonal_disease_trigger(
     frustration: float,
 ) -> str | None:
     """Check if a person should contract a seasonal disease.
-    
+
     Args:
         game: Game instance
         person_id: Person ID (0 = Federica, 1+ = roommates)
         nerbo_stat: Milano Nerbo stat (1-10)
         traits: List of trait names
         frustration: Current frustration level (0-100)
-        
+
     Returns:
         Disease name if contracted, None otherwise
     """
     # Get current month from game time
     if not hasattr(game, "time") or not hasattr(game.time, "day"):
         return None
-    
+
     # Calculate month from day (assume 30 days per month)
     month = ((game.time.day % 360) // 30) + 1
     season = get_season_from_month(month)
-    
+
     # Get disease pool for current season
     disease_pool = SEASONAL_DISEASES.get(season, [])
     if not disease_pool:
         return None
-    
+
     # Choose a random disease from pool
     disease_name, base_probability = random.choice(disease_pool)
-    
+
     # Calculate modifiers
     probability = base_probability
-    
+
     # Nerbo modifier: Higher nerbo = lower disease chance
     # Nerbo 1-3: +20%, Nerbo 4-6: neutral, Nerbo 7-10: -15%
     if nerbo_stat <= 3:
         probability += 0.20
     elif nerbo_stat >= 7:
         probability -= 0.15
-    
+
     # Trait modifiers
     if "Salutista" in traits:
         probability -= 0.10
@@ -515,64 +515,62 @@ def check_seasonal_disease_trigger(
         probability += 0.05  # More anxious, not actually weaker
     if "Atletico" in traits:
         probability -= 0.12
-    
+
     # Frustration modifier: High stress weakens immune system
     if frustration >= 70:
         probability += 0.10
     elif frustration >= 50:
         probability += 0.05
-    
+
     # Check if disease triggers
     if random.random() < probability:
         return disease_name
-    
+
     return None
 
 
 class SeasonalDiseaseSystem:
     """Manages seasonal disease triggering for all characters."""
-    
+
     def __init__(self, game: "Game"):
         """Initialize seasonal disease system.
-        
+
         Args:
             game: Game instance
         """
         self.game = game
         self.last_check_day = -1
         self.check_frequency_days = 3  # Check every 3 game days
-    
+
     def update(self, dt: float) -> list:
         """Update seasonal disease system.
-        
+
         Args:
             dt: Delta time (unused, uses game.time.day)
-            
+
         Returns:
             Empty list (uses health_system directly)
         """
         if not hasattr(self.game, "time"):
             return []
-        
+
         # Check if enough days have passed
         current_day = self.game.time.day
         if current_day - self.last_check_day < self.check_frequency_days:
             return []
-        
+
         self.last_check_day = current_day
-        
+
         # Check player (Federica)
         if hasattr(self.game, "fede") and hasattr(self.game, "health_system"):
             nerbo = getattr(self.game.fede.milano, "N", 5)
             traits = getattr(self.game.fede, "traits", [])
             frustration = getattr(self.game.fede.needs, "frustrazione", 50.0)
-            
-            disease = check_seasonal_disease_trigger(
-                self.game, 0, nerbo, traits, frustration
-            )
+
+            disease = check_seasonal_disease_trigger(self.game, 0, nerbo, traits, frustration)
             if disease:
                 self.game.health_system.contract_disease(0, disease)
-        
+
         # Check NPCs/roommates
         if hasattr(self.game, "roommates") and hasattr(self.game, "health_system"):
             for idx, roommate in enumerate(self.game.roommates, start=1):
@@ -580,13 +578,11 @@ class SeasonalDiseaseSystem:
                 traits = getattr(roommate, "traits", [])
                 # NPCs don't have frustration tracked, use random 30-70
                 frustration = random.uniform(30.0, 70.0)
-                
-                disease = check_seasonal_disease_trigger(
-                    self.game, idx, nerbo, traits, frustration
-                )
+
+                disease = check_seasonal_disease_trigger(self.game, idx, nerbo, traits, frustration)
                 if disease:
                     self.game.health_system.contract_disease(idx, disease)
-        
+
         return []
 
 

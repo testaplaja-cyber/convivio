@@ -1,8 +1,8 @@
 """Sistema di gestione del meteo - FASE 11 Refactoring + Phase 7B Intent migration"""
 
+import logging
 import random
 from typing import TYPE_CHECKING
-import logging
 
 logger = logging.getLogger(__name__)
 
@@ -115,7 +115,14 @@ class WeatherSystem:
                         self.game.weather.next_change_game_min = next_change
                     except Exception as e2:
                         try:
-                            logger.exception("Failed to apply weather change %s: %s", new_weather, e2, exc_info=True)
+                            logger.exception(
+                                "Failed to apply weather change %s: %s",
+                                new_weather,
+                                e2,
+                                exc_info=True,
+                            )
                         except Exception as e3:
-                            logger.debug("Fallback logging failed for weather change: %s", e3, exc_info=True)
+                            logger.debug(
+                                "Fallback logging failed for weather change: %s", e3, exc_info=True
+                            )
                 break

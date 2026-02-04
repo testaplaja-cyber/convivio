@@ -3,8 +3,8 @@ Menu Handler - Gestisce tutti i menu del gioco
 Estratto da main.py durante refactoring Fase 1
 """
 
-from typing import TYPE_CHECKING
 import logging
+from typing import TYPE_CHECKING
 
 logger = logging.getLogger(__name__)
 
@@ -277,7 +277,9 @@ class MenuHandler:
                     ):
                         owner_label = f" — di {item.owner}"
                 except Exception as e:
-                    logger.debug("Failed reading item.owner for inventory menu: %s", e, exc_info=True)
+                    logger.debug(
+                        "Failed reading item.owner for inventory menu: %s", e, exc_info=True
+                    )
                     owner_label = ""
                 lines.append(f"  • {item.name}{owner_label}")
                 choices.append(Choice(f"Ispeziona: {item.name}{owner_label}", "ITEM_INSPECT", idx))
@@ -422,7 +424,9 @@ class MenuHandler:
                         owner_label = f" — di {item.owner}"
                 except Exception as e:
                     owner_label = ""
-                    logger.debug("Failed to inspect item owner for inventory label: %s", e, exc_info=True)
+                    logger.debug(
+                        "Failed to inspect item owner for inventory label: %s", e, exc_info=True
+                    )
                 choices.append(Choice(f"{item.name}{owner_label}", "RECIPE_USE_ITEM", idx))
             choices.append(Choice("Non cucino", "CLOSE"))
             self.game.say(recipe_name, lines, choices)

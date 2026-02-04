@@ -1,7 +1,7 @@
 """Sistema di gestione delle consegne - FASE 9B Refactoring + Phase 7H Intent migration"""
 
-import random
 import logging
+import random
 
 logger = logging.getLogger(__name__)
 from typing import TYPE_CHECKING
@@ -420,7 +420,11 @@ class DeliverySystem:
                                 exc_info=True,
                             )
                         except Exception as e2:
-                            logger.debug("Fallback logging failed while charging owner for lost delivery: %s", e2, exc_info=True)
+                            logger.debug(
+                                "Fallback logging failed while charging owner for lost delivery: %s",
+                                e2,
+                                exc_info=True,
+                            )
 
         # Process player delivery first (legacy single delivery)
         _process_delivery(self.game.delivery)

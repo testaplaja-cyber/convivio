@@ -10,9 +10,9 @@ integrated gradually into the game's `DialogueSystem` class.
 
 from __future__ import annotations
 
+from dataclasses import dataclass
 import json
 import logging
-from dataclasses import dataclass
 from typing import Any
 
 logger = logging.getLogger(__name__)
@@ -64,7 +64,9 @@ def _condition_matches(
             if milano.get(k, 0) < int(v):
                 return False
         except Exception as e:
-            logger.debug("_condition_matches: min_stat check failed for %s: %s", k, e, exc_info=True)
+            logger.debug(
+                "_condition_matches: min_stat check failed for %s: %s", k, e, exc_info=True
+            )
             return False
 
     # Check max stats
@@ -73,7 +75,9 @@ def _condition_matches(
             if milano.get(k, 999) > int(v):
                 return False
         except Exception as e:
-            logger.debug("_condition_matches: max_stat check failed for %s: %s", k, e, exc_info=True)
+            logger.debug(
+                "_condition_matches: max_stat check failed for %s: %s", k, e, exc_info=True
+            )
             return False
 
     # Required traits
@@ -1782,7 +1786,9 @@ class DialogueSystem:
             self._load_external_dialogues()
         except Exception as e:
             # External dialogues are optional; log unexpected errors for diagnosis
-            logger.exception("Unexpected error loading external dialogues (optional): %s", e, exc_info=True)
+            logger.exception(
+                "Unexpected error loading external dialogues (optional): %s", e, exc_info=True
+            )
 
     def _parse_condition(self, data: dict[str, Any]) -> DialogueCondition:
         """Parse a dict into a DialogueCondition."""
@@ -1853,7 +1859,13 @@ class DialogueSystem:
                     try:
                         context_enum = DialogueContext[ctx.upper()]
                     except Exception as e2:
-                        logger.debug("Failed to resolve DialogueContext for %s: %s / %s", ctx, e, e2, exc_info=True)
+                        logger.debug(
+                            "Failed to resolve DialogueContext for %s: %s / %s",
+                            ctx,
+                            e,
+                            e2,
+                            exc_info=True,
+                        )
                         raise
 
                 # Chain-level trigger
@@ -1891,7 +1903,9 @@ class DialogueSystem:
                 extra_chains.append(chain)
             except Exception as e:
                 # Skip malformed entries but log for visibility
-                logger.exception("Skipping malformed external dialogue entry: %s — %s", entry, e, exc_info=True)
+                logger.exception(
+                    "Skipping malformed external dialogue entry: %s — %s", entry, e, exc_info=True
+                )
                 continue
 
         # Append loaded dialogues to existing set

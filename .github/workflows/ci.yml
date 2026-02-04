@@ -15,15 +15,73 @@ jobs:
         uses: actions/setup-python@v4
         with:
           python-version: '3.11'
+      - name: Install deps
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements-dev.txt
+      - name: Run linters
+        run: |
+          black --check .
+          isort --check-only .
+          ruff check .
+      - name: Run mypy
+        run: |
+          mypy --config-file mypy.ini . || true
+      - name: Run tests
+        run: |
+          python -m pytest -q
+name: CONVIVIO CI/CD
+
+on:
+  push:
+    branches: [ main, master, develop ]
+  pull_request:
+    branches: [ main, master, develop ]
+
+jobs:
+  lint-and-test:
+    runs-on: ubuntu-latest
+    
+    strategy:
+      matrix:
+        python-version: ['3.11']
+    
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+      
+      - name: Set up Python ${{ matrix.python-version }}
+        uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+          cache: 'pip'
+      
       - name: Install dependencies
         run: |
           python -m pip install --upgrade pip
+          pip install pytest pytest-cov ruff pygame
           if [ -f pyproject.toml ]; then pip install -e . || true; fi
-          pip install pytest ruff
-      - name: Run linters
-        run: ruff . || true
-      - name: Run tests (headless)
+      
+      - name: Lint with ruff
+        run: |
+          ruff check . --output-format=github || echo "⚠️ Linting issues found"
+        continue-on-error: true
+      
+      - name: Format check
+        run: |
+          ruff format --check . || echo "⚠️ Format issues found"
+        continue-on-error: true
+      
+      - name: Run tests with coverage
         env:
           SDL_VIDEODRIVER: dummy
           SDL_AUDIODRIVER: dummy
-        run: python -m pytest -q
+        run: |
+          pytest tests/ -v --cov=. --cov-report=term-missing --cov-report=xml
+      
+      - name: Upload coverage
+        if: success()
+        uses: codecov/codecov-action@v4
+        with:
+          file: ./coverage.xml
+          fail_ci_if_error: false

@@ -2,8 +2,8 @@
 
 from collections import defaultdict
 from collections.abc import Callable
-from typing import Any
 import logging
+from typing import Any
 
 logger = logging.getLogger(__name__)
 
@@ -74,7 +74,9 @@ class EventBus:
             try:
                 callback(**kwargs)
             except Exception as e:
-                logger.exception("Error in event handler for '%s': %s", event_name, e, exc_info=True)
+                logger.exception(
+                    "Error in event handler for '%s': %s", event_name, e, exc_info=True
+                )
 
     def clear(self, event_name: str | None = None) -> None:
         """

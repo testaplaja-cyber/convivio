@@ -427,9 +427,7 @@ class HealthSystem:
                 # Be conservative: don't raise during legacy shim but log unexpected errors
                 import logging
 
-                logging.getLogger(__name__).exception(
-                    "update_diseases legacy shim failure: %s", e
-                )
+                logging.getLogger(__name__).exception("update_diseases legacy shim failure: %s", e)
 
     def recover_from_disease(self, person_id: int, disease_name: str) -> None:
         """Manually recover from a disease (for doctor/hospital).
@@ -634,28 +632,31 @@ class HealthSystem:
         }
 
         return category_to_medicines.get(disease.category, [])
-    def is_activity_blocked_by_disease(self, person_id: int, activity_name: str) -> tuple[bool, str]:
+
+    def is_activity_blocked_by_disease(
+        self, person_id: int, activity_name: str
+    ) -> tuple[bool, str]:
         """Check if an activity is blocked due to severe disease.
-        
+
         Args:
             person_id: Person ID (0 = Federica, 1+ = roommates)
             activity_name: Activity to check (e.g., "DELIVERY", "GYM", "COOK")
-            
+
         Returns:
             Tuple of (is_blocked: bool, reason: str)
         """
         active_diseases = self.get_active_diseases(person_id)
         if not active_diseases:
             return False, ""
-        
+
         # Get max severity of active diseases
         max_severity = max(d.disease.severity for d in active_diseases)
-        
+
         # Severe diseases (severity > 5.0) block physical activities
         if max_severity > 5.0:
             blocked_activities = ["DELIVERY", "GYM", "CLEAN_TABLE", "SHOP"]
             if activity_name in blocked_activities:
                 disease_names = ", ".join(d.disease.name.lower() for d in active_diseases[:2])
                 return True, f"Troppo malato per fare questo ({disease_names})"
-        
+
         return False, ""

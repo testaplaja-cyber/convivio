@@ -388,11 +388,13 @@ class CookingSystem:
             # Get trait modifiers if player has Gourmet or similar
             cooking_bonus_mult = 1.0
             low_quality_mult = 1.0
-            
+
             if hasattr(self.game, "fede") and hasattr(self.game.fede, "traits"):
-                cooking_bonus_mult = get_trait_effects(self.game.fede.traits, "cooking_quality_bonus")
+                cooking_bonus_mult = get_trait_effects(
+                    self.game.fede.traits, "cooking_quality_bonus"
+                )
                 low_quality_mult = get_trait_effects(self.game.fede.traits, "low_quality_penalty")
-            
+
             if item.correct_ingredients:
                 quality_bonus = 0.05 * cooking_bonus_mult  # Gourmet: 0.05 * 1.5 = 0.075
                 quality_msg = " Delizioso!"

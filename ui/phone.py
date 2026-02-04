@@ -1,7 +1,7 @@
 """Gestione menu phone e UI dialoghi"""
 
-import random
 import logging
+import random
 
 from core.resource_manager import ResourceManager
 
@@ -16,6 +16,7 @@ def _load_ui_image(path: str, scale: float | None = None):
         logger = logging.getLogger(__name__)
         logger.exception("ResourceManager.load_image failed for %s: %s", path, e, exc_info=True)
         return None
+
 
 from config import DAYS, MILAN_MOOD_DRAW, MILAN_MOOD_LOSS, MILAN_MOOD_WIN, SPORTS_NEWS_WEEKEND_PROB
 from data_food import ALTRO_MENU, DELIVERY_MENU, PRICE_MAP
@@ -311,7 +312,12 @@ def open_phone_inventory(fede: Federica, say_func):
             if hasattr(item, "owner") and item.owner and item.owner != getattr(fede, "name", ""):
                 owner_label = f" — di {item.owner}"
         except Exception as e:
-            logger.debug("Failed to read item.owner for inventory item %s: %s", getattr(item, 'name', None), e, exc_info=True)
+            logger.debug(
+                "Failed to read item.owner for inventory item %s: %s",
+                getattr(item, "name", None),
+                e,
+                exc_info=True,
+            )
             owner_label = ""
         choices.append(
             Choice(f"Rimetti in frigo: {item.name}{owner_label}", "INVENTORY_STORE_FRIDGE", idx)
@@ -337,7 +343,9 @@ def inspect_item(fede: Federica, bank: BankState, idx: int, say_func):
         if owner and owner != getattr(fede, "name", ""):
             header_name = f"{header_name} — di {owner}"
     except Exception as e:
-        logger.debug("Error checking item owner for %s: %s", getattr(item, 'name', None), e, exc_info=True)
+        logger.debug(
+            "Error checking item owner for %s: %s", getattr(item, "name", None), e, exc_info=True
+        )
     lines = [f"{header_name}\n", item.description]
 
     choices = []

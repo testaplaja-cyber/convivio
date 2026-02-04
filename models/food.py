@@ -254,7 +254,11 @@ class CookingState:
         Returns:
             "CLEAN", "DIRTY", or "CRUST"
         """
-        return "CLEAN"  # TODO: implement based on dirt level
+        if self.dirt_points >= 3:
+            return "CRUST"
+        elif self.dirt_points >= 1:
+            return "DIRTY"
+        return "CLEAN"
 
     def add_dirt(self, amount: int) -> None:
         """Add dirt to cooking area.
@@ -262,4 +266,8 @@ class CookingState:
         Args:
             amount: Amount of dirt to add
         """
-        self.dirt_points += amount
+        self.dirt_points = max(0, min(4, self.dirt_points + amount))
+
+    def clean(self) -> None:
+        """Clean the cooking area completely."""
+        self.dirt_points = 0

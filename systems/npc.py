@@ -1,8 +1,8 @@
 """Sistema NPC per gestire movimento e rendering dei roommates."""
 
-import random
-import logging
 from dataclasses import dataclass, field
+import logging
+import random
 from typing import TYPE_CHECKING
 
 import pygame
@@ -280,7 +280,9 @@ class NPCSystem:
                         if hasattr(self.game, "rm") and self.game.rm is not None:
                             sheet = self.game.rm.load_image(f"{key}.png", scale=0.12)
                     except Exception as e:
-                        logger.exception("ResourceManager failed to load %s: %s", key, e, exc_info=True)
+                        logger.exception(
+                            "ResourceManager failed to load %s: %s", key, e, exc_info=True
+                        )
 
                 if sheet is not None:
                     self.sprites[key] = sheet
@@ -288,7 +290,14 @@ class NPCSystem:
                         sw, sh = sheet.get_size()
                         frame_width = sw // 16
                         frame_height = sh // 24
-                        logger.info("Loaded NPC sprite %s (%dx%d) frame %dx%d", key, sw, sh, frame_width, frame_height)
+                        logger.info(
+                            "Loaded NPC sprite %s (%dx%d) frame %dx%d",
+                            key,
+                            sw,
+                            sh,
+                            frame_width,
+                            frame_height,
+                        )
                     except Exception as e:
                         logger.debug(
                             "Loaded NPC sprite %s but failed to compute frame sizes: %s",
@@ -303,7 +312,9 @@ class NPCSystem:
                         placeholder = pygame.Surface((16, 16), pygame.SRCALPHA)
                         placeholder.fill((200, 100, 100, 180))
                     except Exception as e:
-                        logger.debug("Failed creating placeholder surface for %s: %s", key, e, exc_info=True)
+                        logger.debug(
+                            "Failed creating placeholder surface for %s: %s", key, e, exc_info=True
+                        )
                         placeholder = None
                     self.sprites[key] = placeholder
             except Exception as e:
@@ -409,7 +420,9 @@ class NPCSystem:
                                 owner=owner, spesa_items=cart
                             )
                         except Exception as e:
-                            logger.debug("start_spesa_delivery failed for %s: %s", owner, e, exc_info=True)
+                            logger.debug(
+                                "start_spesa_delivery failed for %s: %s", owner, e, exc_info=True
+                            )
                 except Exception as e:
                     logger.debug("order_spesa processing failed: %s", e, exc_info=True)
 
@@ -509,7 +522,12 @@ class NPCSystem:
                                     owner=owner, spesa_items=cart
                                 )
                             except Exception as e:
-                                logger.debug("start_spesa_delivery failed for %s: %s", owner, e, exc_info=True)
+                                logger.debug(
+                                    "start_spesa_delivery failed for %s: %s",
+                                    owner,
+                                    e,
+                                    exc_info=True,
+                                )
                     except Exception as e:
                         logger.debug("order_spesa processing failed: %s", e, exc_info=True)
 
@@ -609,7 +627,12 @@ class NPCSystem:
                         # Buy one quick ticket
                         self.game.lottery_handler.buy_quick_ticket(owner, 1)
             except Exception as e:
-                logger.exception("NPC quick lottery ticket purchase failed for %s: %s", getattr(npc, 'character', None), e, exc_info=True)
+                logger.exception(
+                    "NPC quick lottery ticket purchase failed for %s: %s",
+                    getattr(npc, "character", None),
+                    e,
+                    exc_info=True,
+                )
 
             # Decide action based on needs
             desired_action = self._decide_npc_action(npc)
@@ -632,13 +655,23 @@ class NPCSystem:
                 )
                 if can_steal and random.random() < 0.0008:
                     # Try to steal from pending deliveries or stored spesa
-                        try:
-                            if hasattr(self.game, "npc_attempt_steal"):
-                                self.game.npc_attempt_steal(npc.character.name)
-                        except Exception as e:
-                            logger.exception("NPC attempt_steal failed for %s: %s", npc.character.name, e, exc_info=True)
+                    try:
+                        if hasattr(self.game, "npc_attempt_steal"):
+                            self.game.npc_attempt_steal(npc.character.name)
+                    except Exception as e:
+                        logger.exception(
+                            "NPC attempt_steal failed for %s: %s",
+                            npc.character.name,
+                            e,
+                            exc_info=True,
+                        )
             except Exception as e:
-                logger.exception("Error evaluating opportunistic steal for npc %s: %s", getattr(npc, 'character', None), e, exc_info=True)
+                logger.exception(
+                    "Error evaluating opportunistic steal for npc %s: %s",
+                    getattr(npc, "character", None),
+                    e,
+                    exc_info=True,
+                )
 
             # Execute current action (movement + completion)
             if npc.current_action != "idle":

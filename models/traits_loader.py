@@ -7,10 +7,10 @@ Character classes can reuse the same loading logic.
 from __future__ import annotations
 
 import json
+import logging
 from pathlib import Path
 
 from models.archetypes import compute_archetype
-import logging
 
 logger = logging.getLogger(__name__)
 
@@ -50,7 +50,9 @@ def load_traits_for(name: str) -> tuple[list[str], dict[str, int], str]:
                         try:
                             milano[str(k)] = int(v)
                         except Exception as e:
-                            logger.debug("Failed parsing milano value %s=%s: %s", k, v, e, exc_info=True)
+                            logger.debug(
+                                "Failed parsing milano value %s=%s: %s", k, v, e, exc_info=True
+                            )
                 # compute archetype if possible
                 try:
                     archetype = compute_archetype(traits, milano)

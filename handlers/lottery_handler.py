@@ -1,7 +1,7 @@
 """Handler per la gestione della lotteria nel gioco"""
 
-import random
 import logging
+import random
 from typing import TYPE_CHECKING
 
 logger = logging.getLogger(__name__)
@@ -842,7 +842,12 @@ class LotteryHandler:
                                         - fru_reduction,
                                     )
                     except Exception as e:
-                        logger.exception("Failed handling NPC lottery winnings for %s: %s", owner, e, exc_info=True)
+                        logger.exception(
+                            "Failed handling NPC lottery winnings for %s: %s",
+                            owner,
+                            e,
+                            exc_info=True,
+                        )
 
         if self._is_ludopatici_level() and npc_best_matches:
             for owner, matches in npc_best_matches.items():
