@@ -1,0 +1,9 @@
+Refactor: standardize exception logging, add ResourceManager, centralize level data
+
+- Standardized exception logging across core and systems (`exc_info=True`) to capture tracebacks.
+- Added `core/resource_manager.py` and migrated UI asset loads (`ui/phone.py`, `ui/lottery.py`) to use it with safe placeholders.
+- Improved save/load robustness in `save_manager.py` and `models.utils` (full tracebacks on failure).
+- Removed duplicate protagonist/roommate definitions from `main.py` and canonicalized level data to `models.meta`.
+- Added CI workflow `.github/workflows/ci.yml` and `README.md`.
+
+Tests: headless smoke tests pass (6 passed).

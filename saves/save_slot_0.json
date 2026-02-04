@@ -1,0 +1,369 @@
+{
+  "slot_info": "Lunedì 12:01",
+  "rare": {
+    "rare_window_badnight_first": true,
+    "rare_bathroom_emergency_first": true,
+    "rare_delivery_lost_first": true,
+    "rare_insomnia_first": true,
+    "rare_hunger_critical": true,
+    "rare_bathroom_critical": true,
+    "rare_hygiene_critical": true,
+    "rare_sleep_critical": true
+  },
+  "learned_recipes": [
+    "Frittata",
+    "Pollo alla Piastra"
+  ],
+  "tv_cooking_show_today_shown": false,
+  "window": {
+    "dirt": 0.5913724266603276,
+    "last_clean_day": 0,
+    "wind_chain_active": true,
+    "wind_chain_step": 23,
+    "wind_chain_start_game_min": 1278.7609999997446
+  },
+  "weather": {
+    "kind": "clear",
+    "next_change_game_min": 1540.8414786068604
+  },
+  "fridge": {
+    "items": [
+      {
+        "name": "Parmigiano",
+        "nutrition": 0.5,
+        "created_game_min": 498.69800000003727,
+        "base_quality": 0,
+        "source": "delivery",
+        "stored_in_fridge": true,
+        "correct_storage": "fridge",
+        "correct_ingredients": true
+      },
+      {
+        "name": "Parmigiano",
+        "nutrition": 0.5,
+        "created_game_min": 498.69800000003727,
+        "base_quality": 0,
+        "source": "delivery",
+        "stored_in_fridge": true,
+        "correct_storage": "fridge",
+        "correct_ingredients": true
+      },
+      {
+        "name": "Pomodori",
+        "nutrition": 0.5,
+        "created_game_min": 527.2076666666944,
+        "base_quality": 2,
+        "source": "delivery",
+        "stored_in_fridge": true,
+        "correct_storage": "fridge",
+        "correct_ingredients": true
+      },
+      {
+        "name": "Pomodori",
+        "nutrition": 0.5,
+        "created_game_min": 527.2076666666944,
+        "base_quality": 2,
+        "source": "delivery",
+        "stored_in_fridge": true,
+        "correct_storage": "fridge",
+        "correct_ingredients": true
+      },
+      {
+        "name": "Pomodori",
+        "nutrition": 0.5,
+        "created_game_min": 581.9409999999081,
+        "base_quality": 1,
+        "source": "delivery",
+        "stored_in_fridge": true,
+        "correct_storage": "fridge",
+        "correct_ingredients": true
+      },
+      {
+        "name": "Pomodori",
+        "nutrition": 0.5,
+        "created_game_min": 581.9409999999081,
+        "base_quality": 1,
+        "source": "delivery",
+        "stored_in_fridge": true,
+        "correct_storage": "fridge",
+        "correct_ingredients": true
+      },
+      {
+        "name": "Pomodori",
+        "nutrition": 0.5,
+        "created_game_min": 581.9409999999081,
+        "base_quality": 1,
+        "source": "delivery",
+        "stored_in_fridge": true,
+        "correct_storage": "fridge",
+        "correct_ingredients": true
+      },
+      {
+        "name": "Pomodori",
+        "nutrition": 0.5,
+        "created_game_min": 581.9409999999081,
+        "base_quality": 1,
+        "source": "delivery",
+        "stored_in_fridge": true,
+        "correct_storage": "fridge",
+        "correct_ingredients": true
+      },
+      {
+        "name": "Pomodori",
+        "nutrition": 0.5,
+        "created_game_min": 581.9409999999081,
+        "base_quality": 1,
+        "source": "delivery",
+        "stored_in_fridge": true,
+        "correct_storage": "fridge",
+        "correct_ingredients": true
+      },
+      {
+        "name": "Mele",
+        "nutrition": 0.5,
+        "created_game_min": 581.2859999999091,
+        "base_quality": 1,
+        "source": "delivery",
+        "stored_in_fridge": true,
+        "correct_storage": "fridge",
+        "correct_ingredients": true
+      },
+      {
+        "name": "Mele",
+        "nutrition": 0.5,
+        "created_game_min": 581.2859999999091,
+        "base_quality": 1,
+        "source": "delivery",
+        "stored_in_fridge": true,
+        "correct_storage": "fridge",
+        "correct_ingredients": true
+      },
+      {
+        "name": "Mele",
+        "nutrition": 0.5,
+        "created_game_min": 581.2859999999091,
+        "base_quality": 1,
+        "source": "delivery",
+        "stored_in_fridge": true,
+        "correct_storage": "fridge",
+        "correct_ingredients": true
+      },
+      {
+        "name": "Mele",
+        "nutrition": 0.5,
+        "created_game_min": 581.2859999999091,
+        "base_quality": 1,
+        "source": "delivery",
+        "stored_in_fridge": true,
+        "correct_storage": "fridge",
+        "correct_ingredients": true
+      },
+      {
+        "name": "Pomodori",
+        "nutrition": 0.5,
+        "created_game_min": 510.74833333339785,
+        "base_quality": 0,
+        "source": "delivery",
+        "stored_in_fridge": true,
+        "correct_storage": "fridge",
+        "correct_ingredients": true
+      },
+      {
+        "name": "Latte Fresco",
+        "nutrition": 0.5,
+        "created_game_min": 509.22066666672794,
+        "base_quality": 0,
+        "source": "delivery",
+        "stored_in_fridge": true,
+        "correct_storage": "fridge",
+        "correct_ingredients": true
+      },
+      {
+        "name": "Uova (6)",
+        "nutrition": 0.5,
+        "created_game_min": 500.55266666670906,
+        "base_quality": 1,
+        "source": "delivery",
+        "stored_in_fridge": true,
+        "correct_storage": "fridge",
+        "correct_ingredients": true
+      },
+      {
+        "name": "Latte Fresco",
+        "nutrition": 0.5,
+        "created_game_min": 498.0940000000373,
+        "base_quality": 1,
+        "source": "delivery",
+        "stored_in_fridge": true,
+        "correct_storage": "fridge",
+        "correct_ingredients": true
+      },
+      {
+        "name": "Latte Fresco",
+        "nutrition": 0.5,
+        "created_game_min": 498.0940000000373,
+        "base_quality": 1,
+        "source": "delivery",
+        "stored_in_fridge": true,
+        "correct_storage": "fridge",
+        "correct_ingredients": true
+      },
+      {
+        "name": "Latte Fresco",
+        "nutrition": 0.5,
+        "created_game_min": 498.0940000000373,
+        "base_quality": 1,
+        "source": "delivery",
+        "stored_in_fridge": true,
+        "correct_storage": "fridge",
+        "correct_ingredients": true
+      }
+    ]
+  },
+  "pantry": {
+    "items": []
+  },
+  "lottery": {
+    "total_spent": 69.0,
+    "total_won": 0.0,
+    "last_draw_day": 0,
+    "last_draw_game_minutes": 1200.0,
+    "winning_history": [
+      [
+        0,
+        0,
+        0.0,
+        []
+      ],
+      [
+        0,
+        0,
+        0.0,
+        []
+      ],
+      [
+        0,
+        0,
+        0.0,
+        []
+      ],
+      [
+        0,
+        0,
+        0.0,
+        []
+      ],
+      [
+        0,
+        0,
+        0.0,
+        []
+      ],
+      [
+        0,
+        0,
+        0.0,
+        []
+      ]
+    ],
+    "number_frequency": {
+      "5": 2,
+      "12": 1,
+      "23": 1,
+      "41": 1,
+      "67": 1,
+      "88": 1,
+      "14": 2,
+      "15": 1,
+      "31": 1,
+      "37": 1,
+      "53": 2,
+      "78": 2,
+      "8": 2,
+      "33": 2,
+      "50": 1,
+      "54": 1,
+      "66": 1,
+      "10": 1,
+      "19": 1,
+      "52": 1,
+      "58": 1,
+      "62": 1,
+      "86": 1,
+      "18": 1,
+      "43": 1,
+      "77": 1,
+      "83": 1,
+      "26": 1,
+      "46": 1,
+      "48": 1,
+      "49": 1,
+      "76": 1,
+      "47": 1,
+      "55": 1,
+      "59": 1,
+      "63": 1
+    }
+  },
+  "bank": {
+    "saldo": 18946.920000000002,
+    "ultimo_movimento": "-3.00€ Biglietto lotteria",
+    "history": [
+      [
+        "",
+        -3.0,
+        "Biglietto lotteria"
+      ],
+      [
+        "",
+        -3.0,
+        "Biglietto lotteria"
+      ],
+      [
+        "",
+        -22.37,
+        "Ordine Pizza (consegna 13.37€)"
+      ],
+      [
+        "",
+        -153.03,
+        "Spesa (12.69€ consegna)"
+      ],
+      [
+        "",
+        -3.0,
+        "Biglietto lotteria"
+      ],
+      [
+        "",
+        -3.0,
+        "Biglietto lotteria"
+      ],
+      [
+        "",
+        -3.0,
+        "Biglietto lotteria"
+      ],
+      [
+        "",
+        -71.8,
+        "Spesa (13.49€ consegna)"
+      ],
+      [
+        "",
+        -17.3,
+        "Ordine Kebab (consegna 11.30€)"
+      ],
+      [
+        "",
+        -3.0,
+        "Biglietto lotteria"
+      ]
+    ]
+  },
+  "news": {
+    "last_sports_check_day": -1,
+    "milan_last_result": "",
+    "articles": []
+  }
+}

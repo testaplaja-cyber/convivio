@@ -1,0 +1,178 @@
+[
+    {
+        "level": 1,
+        "name": "Gigi",
+        "traits": [
+            "Intollerante",
+            "Indipendente",
+            "Loner"
+        ],
+        "milano": {
+            "M": 3,
+            "I": 2,
+            "L": 2,
+            "A": 6,
+            "N": 5,
+            "O": 7
+        },
+        "archetype": "L'Ombra"
+    },
+    {
+        "level": 2,
+        "name": "Sofia",
+        "traits": [
+            "Socievole",
+            "Emotiva",
+            "Affettuosa"
+        ],
+        "milano": {
+            "M": 5,
+            "I": 7,
+            "L": 4,
+            "A": 3,
+            "N": 6,
+            "O": 4
+        },
+        "archetype": "Il Vampiro Sociale"
+    },
+    {
+        "level": 3,
+        "name": "Federica",
+        "traits": [
+            "Meticoloso",
+            "Responsabile",
+            "Minimalist"
+        ],
+        "milano": {
+            "M": 8,
+            "I": 5,
+            "L": 7,
+            "A": 4,
+            "N": 8,
+            "O": 3
+        },
+        "archetype": "Il Motore"
+    },
+    {
+        "level": 4,
+        "name": "Andrea",
+        "traits": [
+            "Gourmet",
+            "Pigro"
+        ],
+        "milano": {
+            "M": 4,
+            "I": 6,
+            "L": 3,
+            "A": 6,
+            "N": 4,
+            "O": 8
+        },
+        "archetype": "L'Edonista"
+    },
+    {
+        "level": 5,
+        "name": "Matteo",
+        "traits": [
+            "Pacifista"
+        ],
+        "milano": {
+            "M": 6,
+            "I": 9,
+            "L": 8,
+            "A": 2,
+            "N": 7,
+            "O": 5
+        },
+        "archetype": "Il Mediatore"
+    },
+    {
+        "level": 6,
+        "name": "Nadia",
+        "traits": [
+            "Disordinato",
+            "Ribelle",
+            "Creativa"
+        ],
+        "milano": {
+            "M": 2,
+            "I": 4,
+            "L": 1,
+            "A": 9,
+            "N": 3,
+            "O": 9
+        },
+        "archetype": "Il Sognatore"
+    },
+    {
+        "level": 7,
+        "name": "Luca",
+        "traits": [
+            "Ribelle",
+            "Rumoroso",
+            "Passivo-Aggressiva"
+        ],
+        "milano": {
+            "M": 5,
+            "I": 3,
+            "L": 5,
+            "A": 7,
+            "N": 6,
+            "O": 6
+        },
+        "archetype": "Il Territoriale"
+    },
+    {
+        "level": 8,
+        "name": "Elena",
+        "traits": [
+            "Germofobico",
+            "Salutista",
+            "Ipocondriaca"
+        ],
+        "milano": {
+            "M": 7,
+            "I": 8,
+            "L": 6,
+            "A": 4,
+            "N": 9,
+            "O": 2
+        },
+        "archetype": "Il Catalizzatore"
+    },
+    {
+        "level": 9,
+        "name": "Marco",
+        "traits": [
+            "Parassita",
+            "Opportunista",
+            "Manipolatore"
+        ],
+        "milano": {
+            "M": 3,
+            "I": 5,
+            "L": 2,
+            "A": 8,
+            "N": 4,
+            "O": 10
+        },
+        "archetype": "Il Parassita"
+    },
+    {
+        "level": 10,
+        "name": "Viola",
+        "traits": [
+            "Responsabile",
+            "Ambiziosa"
+        ],
+        "milano": {
+            "M": 9,
+            "I": 7,
+            "L": 9,
+            "A": 10,
+            "N": 8,
+            "O": 7
+        },
+        "archetype": "Il Pragmatico"
+    }
+]

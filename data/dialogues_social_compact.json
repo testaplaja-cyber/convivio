@@ -1,0 +1,117 @@
+[
+    {
+        "id": "dlg_dirty_01",
+        "context": "DIRTY_TABLE",
+        "lines": [
+            {
+                "speaker": "Dr. Rossi",
+                "text": "La tua mancanza di rispetto è notevole.",
+                "condition": {
+                    "convivenza": "Questionable",
+                    "required_traits": [
+                        "Meticoloso"
+                    ]
+                }
+            },
+            {
+                "speaker": "PLAYER",
+                "text": "Posso pulire adesso, scusa.",
+                "condition": {
+                    "convivenza": "Questionable"
+                }
+            }
+        ]
+    },
+    {
+        "id": "dlg_dirty_02",
+        "context": "DIRTY_TABLE",
+        "lines": [
+            {
+                "speaker": "Nadia",
+                "text": "Ancora i piatti sporchi? Non è difficile.",
+                "condition": {
+                    "convivenza": "Civil",
+                    "required_traits": [
+                        "Disordinato"
+                    ]
+                }
+            },
+            {
+                "speaker": "PLAYER",
+                "text": "Hai ragione, li tolgo subito.",
+                "condition": {
+                    "convivenza": "Civil"
+                }
+            }
+        ]
+    },
+    {
+        "id": "dlg_food_01",
+        "context": "FOOD_QUALITY",
+        "lines": [
+            {
+                "speaker": "Giona",
+                "text": "Questa è spazzatura!",
+                "condition": {
+                    "convivenza": "Questionable",
+                    "required_traits": [
+                        "Gourmet"
+                    ]
+                }
+            },
+            {
+                "speaker": "PLAYER",
+                "text": "Mi dispiace, provo con un'altra ricetta.",
+                "condition": {
+                    "convivenza": "Questionable"
+                }
+            }
+        ]
+    },
+    {
+        "id": "dlg_food_02",
+        "context": "FOOD_QUALITY",
+        "lines": [
+            {
+                "speaker": "Andrea",
+                "text": "Finalmente qualità!",
+                "condition": {
+                    "convivenza": "Pleasant",
+                    "required_traits": [
+                        "Gourmet"
+                    ]
+                }
+            },
+            {
+                "speaker": "PLAYER",
+                "text": "Felice che ti piaccia.",
+                "condition": {
+                    "convivenza": "Pleasant"
+                }
+            }
+        ]
+    },
+    {
+        "id": "dlg_noise_01",
+        "context": "NOISE_COMPLAINT",
+        "lines": [
+            {
+                "speaker": "Elena",
+                "text": "Il rumore mi sveglia sempre, per favore abbassa.",
+                "condition": {
+                    "convivenza": "Civil",
+                    "required_traits": [
+                        "Sensibile al Rumore"
+                    ]
+                }
+            },
+            {
+                "speaker": "PLAYER",
+                "text": "Ok, abbasserò la musica.",
+                "condition": {
+                    "convivenza": "Civil"
+                }
+            }
+        ]
+    }
+]

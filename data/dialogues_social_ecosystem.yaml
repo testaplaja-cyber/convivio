@@ -1,0 +1,513 @@
+---
+# Dialoghi Social Ecosystem - 40 chains
+# Each chain follows the user's template: id, context, speakers, lines with conditions
+
+- DIALOGUE_ID: D001
+  CONTEXT: DIRTY_TABLE
+  SPEAKER_A: Dr. Rossi
+  SPEAKER_B: PLAYER
+  LINES:
+    - SPEAKER: Dr. Rossi
+      TEXT: "La tua mancanza di rispetto è notevole."
+      CONDITION: {convivenza: Questionable}
+      AFFINITY_DELTA: -5
+      FRUSTRATION_DELTA: 3
+    - SPEAKER: PLAYER
+      TEXT: "Mi dispiace, lo sistemerò subito."
+      CONDITION: {min_stat: {leadership: 0}}
+      AFFINITY_DELTA: 0
+      FRUSTRATION_DELTA: -1
+
+- DIALOGUE_ID: D002
+  CONTEXT: DIRTY_TABLE
+  SPEAKER_A: Dr. Rossi
+  SPEAKER_B: PLAYER
+  LINES:
+    - SPEAKER: Dr. Rossi
+      TEXT: "Possiamo pulire insieme, così non è pesante."
+      CONDITION: {convivenza: Civil}
+      AFFINITY_DELTA: 0
+      FRUSTRATION_DELTA: -2
+    - SPEAKER: PLAYER
+      TEXT: "Volentieri, prendo il panno."
+      CONDITION: {}
+      AFFINITY_DELTA: 1
+      FRUSTRATION_DELTA: -1
+
+- DIALOGUE_ID: D003
+  CONTEXT: DIRTY_TABLE
+  SPEAKER_A: Dr. Rossi
+  SPEAKER_B: PLAYER
+  LINES:
+    - SPEAKER: Dr. Rossi
+      TEXT: "Grazie per aver pulito, si vede che ci tieni."
+      CONDITION: {convivenza: Pleasant}
+      AFFINITY_DELTA: 5
+      FRUSTRATION_DELTA: -3
+
+- DIALOGUE_ID: D004
+  CONTEXT: FOOD_QUALITY
+  SPEAKER_A: Giona
+  SPEAKER_B: PLAYER
+  LINES:
+    - SPEAKER: Giona
+      TEXT: "Questa è spazzatura, serio."
+      CONDITION: {required_traits: [Gourmet], convivenza: Questionable}
+      AFFINITY_DELTA: -8
+      FRUSTRATION_DELTA: 4
+    - SPEAKER: PLAYER
+      TEXT: "Posso provare a migliorare la ricetta."
+      CONDITION: {min_stat: {intuition: 3}}
+      AFFINITY_DELTA: 0
+      FRUSTRATION_DELTA: -1
+
+- DIALOGUE_ID: D005
+  CONTEXT: FOOD_QUALITY
+  SPEAKER_A: Giona
+  SPEAKER_B: PLAYER
+  LINES:
+    - SPEAKER: Giona
+      TEXT: "Finalmente qualità, buon lavoro."
+      CONDITION: {convivenza: Pleasant, required_traits: [Gourmet]}
+      AFFINITY_DELTA: 8
+      FRUSTRATION_DELTA: -2
+
+- DIALOGUE_ID: D006
+  CONTEXT: MEDIATION
+  SPEAKER_A: PLAYER
+  SPEAKER_B: Matteo
+  LINES:
+    - SPEAKER: PLAYER
+      TEXT: "Possiamo risolvere calmamente questa cosa."
+      CONDITION: {min_stat: {leadership: 5}}
+      AFFINITY_DELTA: 2
+      FRUSTRATION_DELTA: -3
+    - SPEAKER: Matteo
+      TEXT: "Ok, ti ascolto."
+      CONDITION: {convivenza: Civil}
+      AFFINITY_DELTA: 1
+      FRUSTRATION_DELTA: -2
+
+- DIALOGUE_ID: D007
+  CONTEXT: MEDIATION
+  SPEAKER_A: PLAYER
+  SPEAKER_B: Matteo
+  LINES:
+    - SPEAKER: PLAYER
+      TEXT: "Non sono qualificato per mediare..."
+      CONDITION: {max_stat: {leadership: 4}}
+      AFFINITY_DELTA: 0
+      FRUSTRATION_DELTA: 2
+
+- DIALOGUE_ID: D008
+  CONTEXT: GREETING
+  SPEAKER_A: PLAYER
+  SPEAKER_B: Nadia
+  LINES:
+    - SPEAKER: PLAYER
+      TEXT: "Sento tensione tra te e Matteo..."
+      CONDITION: {min_stat: {intuition: 6}}
+      AFFINITY_DELTA: 3
+      FRUSTRATION_DELTA: -1
+    - SPEAKER: Nadia
+      TEXT: "Davvero? Non me ne ero accorta."
+      CONDITION: {}
+      AFFINITY_DELTA: 1
+      FRUSTRATION_DELTA: 0
+
+- DIALOGUE_ID: D009
+  CONTEXT: GREETING
+  SPEAKER_A: PLAYER
+  SPEAKER_B: Nadia
+  LINES:
+    - SPEAKER: PLAYER
+      TEXT: "Ciao Nadia."
+      CONDITION: {max_stat: {intuition: 5}}
+      AFFINITY_DELTA: 0
+      FRUSTRATION_DELTA: 0
+
+- DIALOGUE_ID: D010
+  CONTEXT: FACTION_OFFER
+  SPEAKER_A: FactionLeader
+  SPEAKER_B: PLAYER
+  LINES:
+    - SPEAKER: FactionLeader
+      TEXT: "Siamo una piccola cerchia, unisciti a noi."
+      CONDITION: {convivenza: Brotherhood, min_stat: {leadership: 4}}
+      AFFINITY_DELTA: 5
+      FRUSTRATION_DELTA: -2
+    - SPEAKER: PLAYER
+      TEXT: "Mi interessa, come funziona?"
+      CONDITION: {}
+      AFFINITY_DELTA: 0
+      FRUSTRATION_DELTA: 0
+
+- DIALOGUE_ID: D011
+  CONTEXT: PERSONAL_SPACE
+  SPEAKER_A: Andrea
+  SPEAKER_B: PLAYER
+  LINES:
+    - SPEAKER: Andrea
+      TEXT: "Mi serve un po' di spazio personale, grazie."
+      CONDITION: {required_traits: [Territorial], convivenza: Civil}
+      AFFINITY_DELTA: -1
+      FRUSTRATION_DELTA: 2
+    - SPEAKER: PLAYER
+      TEXT: "Capisco, mi allontano."
+      CONDITION: {}
+      AFFINITY_DELTA: 1
+      FRUSTRATION_DELTA: -1
+
+- DIALOGUE_ID: D012
+  CONTEXT: NOISE_COMPLAINT
+  SPEAKER_A: Livia
+  SPEAKER_B: PLAYER
+  LINES:
+    - SPEAKER: Livia
+      TEXT: "È troppo rumore, puoi abbassare?"
+      CONDITION: {required_traits: [Germophobic], convivenza: Questionable}
+      AFFINITY_DELTA: -3
+      FRUSTRATION_DELTA: 2
+    - SPEAKER: PLAYER
+      TEXT: "Mi scuso, faccio più piano."
+      CONDITION: {}
+      AFFINITY_DELTA: 1
+      FRUSTRATION_DELTA: -1
+
+- DIALOGUE_ID: D013
+  CONTEXT: NOISE_COMPLAINT
+  SPEAKER_A: Livia
+  SPEAKER_B: PLAYER
+  LINES:
+    - SPEAKER: Livia
+      TEXT: "Grazie per aver abbassato, apprezzo."
+      CONDITION: {convivenza: Pleasant}
+      AFFINITY_DELTA: 4
+      FRUSTRATION_DELTA: -2
+
+- DIALOGUE_ID: D014
+  CONTEXT: BATHROOM_WAIT
+  SPEAKER_A: Gigi
+  SPEAKER_B: PLAYER
+  LINES:
+    - SPEAKER: Gigi
+      TEXT: "Hai idea di quanto tempo ci vuole? Ho una vescica debole..."
+      CONDITION: {required_traits: [WeakBladder]}
+      AFFINITY_DELTA: 0
+      FRUSTRATION_DELTA: 3
+    - SPEAKER: PLAYER
+      TEXT: "Tranquillo, sto finendo."
+      CONDITION: {}
+      AFFINITY_DELTA: 0
+      FRUSTRATION_DELTA: -1
+
+- DIALOGUE_ID: D015
+  CONTEXT: BATHROOM_WAIT
+  SPEAKER_A: Gigi
+  SPEAKER_B: PLAYER
+  LINES:
+    - SPEAKER: Gigi
+      TEXT: "Grazie per la pazienza."
+      CONDITION: {convivenza: Civil}
+      AFFINITY_DELTA: 2
+      FRUSTRATION_DELTA: -2
+
+- DIALOGUE_ID: D016
+  CONTEXT: EMPTY_FRIDGE
+  SPEAKER_A: Sofia
+  SPEAKER_B: PLAYER
+  LINES:
+    - SPEAKER: Sofia
+      TEXT: "Il frigo è vuoto, qualcuno ha fatto spesa?"
+      CONDITION: {convivenza: Questionable}
+      AFFINITY_DELTA: -1
+      FRUSTRATION_DELTA: 2
+    - SPEAKER: PLAYER
+      TEXT: "Posso ordinare qualcosa ora."
+      CONDITION: {min_stat: {ambition: 4}}
+      AFFINITY_DELTA: 0
+      FRUSTRATION_DELTA: -1
+
+- DIALOGUE_ID: D017
+  CONTEXT: EMPTY_FRIDGE
+  SPEAKER_A: Sofia
+  SPEAKER_B: PLAYER
+  LINES:
+    - SPEAKER: Sofia
+      TEXT: "Grazie, la spesa è arrivata proprio quando serviva."
+      CONDITION: {convivenza: Pleasant}
+      AFFINITY_DELTA: 3
+      FRUSTRATION_DELTA: -3
+
+- DIALOGUE_ID: D018
+  CONTEXT: CONFLICT
+  SPEAKER_A: Parassita
+  SPEAKER_B: Victim
+  LINES:
+    - SPEAKER: Parassita
+      TEXT: "Non è il mio problema se non hai i soldi."
+      CONDITION: {required_traits: [Parasite], convivenza: Belligerant}
+      AFFINITY_DELTA: -6
+      FRUSTRATION_DELTA: 4
+    - SPEAKER: Victim
+      TEXT: "Questo mi mette davvero in difficoltà."
+      CONDITION: {}
+      AFFINITY_DELTA: -2
+      FRUSTRATION_DELTA: 3
+
+- DIALOGUE_ID: D019
+  CONTEXT: CONFLICT
+  SPEAKER_A: Mediator
+  SPEAKER_B: Both
+  LINES:
+    - SPEAKER: Mediator
+      TEXT: "Ragazzi, fermiamoci e parliamo."
+      CONDITION: {min_stat: {leadership: 6}, required_traits: [Mediator]}
+      AFFINITY_DELTA: 3
+      FRUSTRATION_DELTA: -4
+
+- DIALOGUE_ID: D020
+  CONTEXT: FACTION_OFFER
+  SPEAKER_A: Catalizzatore
+  SPEAKER_B: PLAYER
+  LINES:
+    - SPEAKER: Catalizzatore
+      TEXT: "Unendo le forze possiamo aiutarci a vicenda."
+      CONDITION: {required_traits: [Catalyst], convivenza: Pleasant}
+      AFFINITY_DELTA: 4
+      FRUSTRATION_DELTA: -1
+
+- DIALOGUE_ID: D021
+  CONTEXT: PERSONAL_SPACE
+  SPEAKER_A: Territorial
+  SPEAKER_B: PLAYER
+  LINES:
+    - SPEAKER: Territorial
+      TEXT: "Questo è il mio angolo, evita di lasciarci le tue cose."
+      CONDITION: {required_traits: [Territorial], convivenza: Questionable}
+      AFFINITY_DELTA: -3
+      FRUSTRATION_DELTA: 3
+    - SPEAKER: PLAYER
+      TEXT: "Scusa, rimetto tutto a posto."
+      CONDITION: {}
+      AFFINITY_DELTA: 1
+      FRUSTRATION_DELTA: -1
+
+- DIALOGUE_ID: D022
+  CONTEXT: GREETING
+  SPEAKER_A: Loner
+  SPEAKER_B: PLAYER
+  LINES:
+    - SPEAKER: Loner
+      TEXT: "Ciao..."
+      CONDITION: {required_traits: [Loner]}
+      AFFINITY_DELTA: 0
+      FRUSTRATION_DELTA: 0
+    - SPEAKER: PLAYER
+      TEXT: "Ciao, tutto bene?"
+      CONDITION: {}
+      AFFINITY_DELTA: 1
+      FRUSTRATION_DELTA: -1
+
+- DIALOGUE_ID: D023
+  CONTEXT: FOOD_QUALITY
+  SPEAKER_A: Edonista
+  SPEAKER_B: PLAYER
+  LINES:
+    - SPEAKER: Edonista
+      TEXT: "Questo piatto è una festa per il palato!"
+      CONDITION: {required_traits: [Edonist], convivenza: Pleasant}
+      AFFINITY_DELTA: 6
+      FRUSTRATION_DELTA: -3
+
+- DIALOGUE_ID: D024
+  CONTEXT: NOISE_COMPLAINT
+  SPEAKER_A: Rumoroso
+  SPEAKER_B: Neighbor
+  LINES:
+    - SPEAKER: Rumoroso
+      TEXT: "Non siate così permalosi, era solo musica."
+      CONDITION: {required_traits: [Noisy], convivenza: Uncivil}
+      AFFINITY_DELTA: -2
+      FRUSTRATION_DELTA: 2
+
+- DIALOGUE_ID: D025
+  CONTEXT: DIRTY_TABLE
+  SPEAKER_A: Meticoloso
+  SPEAKER_B: PLAYER
+  LINES:
+    - SPEAKER: Meticoloso
+      TEXT: "Vediamo di mantenere le superfici pulite, per favore."
+      CONDITION: {required_traits: [Meticulous], convivenza: Civil}
+      AFFINITY_DELTA: 0
+      FRUSTRATION_DELTA: 1
+    - SPEAKER: PLAYER
+      TEXT: "Sì, mi impegno a farlo."
+      CONDITION: {}
+      AFFINITY_DELTA: 1
+      FRUSTRATION_DELTA: -1
+
+- DIALOGUE_ID: D026
+  CONTEXT: EMPTY_FRIDGE
+  SPEAKER_A: Parassita
+  SPEAKER_B: Host
+  LINES:
+    - SPEAKER: Parassita
+      TEXT: "Non ti preoccupare, io so arrangiarmi."
+      CONDITION: {required_traits: [Parasite]}
+      AFFINITY_DELTA: -1
+      FRUSTRATION_DELTA: 2
+
+- DIALOGUE_ID: D027
+  CONTEXT: CONFLICT
+  SPEAKER_A: VampiroSociale
+  SPEAKER_B: Player
+  LINES:
+    - SPEAKER: VampiroSociale
+      TEXT: "Hai visto? Nessuno mi presta attenzione..."
+      CONDITION: {required_traits: [SocialVampire], convivenza: Uncivil}
+      AFFINITY_DELTA: -2
+      FRUSTRATION_DELTA: 3
+
+- DIALOGUE_ID: D028
+  CONTEXT: FACTION_OFFER
+  SPEAKER_A: LeaderGentile
+  SPEAKER_B: Player
+  LINES:
+    - SPEAKER: LeaderGentile
+      TEXT: "Condivideremo risorse e responsabilità."
+      CONDITION: {convivenza: Brotherhood}
+      AFFINITY_DELTA: 5
+      FRUSTRATION_DELTA: -2
+
+- DIALOGUE_ID: D029
+  CONTEXT: MEDIATION
+  SPEAKER_A: Player
+  SPEAKER_B: Both
+  LINES:
+    - SPEAKER: Player
+      TEXT: "Facciamo un turno per usare il bagno."
+      CONDITION: {min_stat: {leadership: 3}}
+      AFFINITY_DELTA: 1
+      FRUSTRATION_DELTA: -2
+
+- DIALOGUE_ID: D030
+  CONTEXT: PERSONAL_SPACE
+  SPEAKER_A: Creativa
+  SPEAKER_B: Player
+  LINES:
+    - SPEAKER: Creativa
+      TEXT: "Lascia pure oggetti creativi qui, mi ispira."
+      CONDITION: {required_traits: [Creative], convivenza: Pleasant}
+      AFFINITY_DELTA: 3
+      FRUSTRATION_DELTA: -1
+
+- DIALOGUE_ID: D031
+  CONTEXT: GREETING
+  SPEAKER_A: Salutista
+  SPEAKER_B: Player
+  LINES:
+    - SPEAKER: Salutista
+      TEXT: "Hai fatto colazione salutare oggi?"
+      CONDITION: {required_traits: [HealthConscious]}
+      AFFINITY_DELTA: 1
+      FRUSTRATION_DELTA: 0
+
+- DIALOGUE_ID: D032
+  CONTEXT: NOISE_COMPLAINT
+  SPEAKER_A: PassiveAggressive
+  SPEAKER_B: Player
+  LINES:
+    - SPEAKER: PassiveAggressive
+      TEXT: "Che strano, sembra che la notte sia molto rumorosa..."
+      CONDITION: {required_traits: [PassiveAggressive], convivenza: Questionable}
+      AFFINITY_DELTA: -2
+      FRUSTRATION_DELTA: 2
+
+- DIALOGUE_ID: D033
+  CONTEXT: FOOD_QUALITY
+  SPEAKER_A: Gourmet
+  SPEAKER_B: Player
+  LINES:
+    - SPEAKER: Gourmet
+      TEXT: "Hai usato spezie nuove? Si sente."
+      CONDITION: {required_traits: [Gourmet], convivenza: Civil}
+      AFFINITY_DELTA: 2
+      FRUSTRATION_DELTA: -1
+
+- DIALOGUE_ID: D034
+  CONTEXT: DIRTY_TABLE
+  SPEAKER_A: Disordinato
+  SPEAKER_B: PLAYER
+  LINES:
+    - SPEAKER: Disordinato
+      TEXT: "Perché preoccuparsi? Tutto si sistema."
+      CONDITION: {required_traits: [Messy]}
+      AFFINITY_DELTA: 0
+      FRUSTRATION_DELTA: 1
+
+- DIALOGUE_ID: D035
+  CONTEXT: CONFLICT
+  SPEAKER_A: Ribelle
+  SPEAKER_B: Authority
+  LINES:
+    - SPEAKER: Ribelle
+      TEXT: "Non mi dici come vivere."
+      CONDITION: {required_traits: [Rebel], convivenza: Uncivil}
+      AFFINITY_DELTA: -4
+      FRUSTRATION_DELTA: 3
+
+- DIALOGUE_ID: D036
+  CONTEXT: FACTION_OFFER
+  SPEAKER_A: FriendlyNeighbor
+  SPEAKER_B: Player
+  LINES:
+    - SPEAKER: FriendlyNeighbor
+      TEXT: "Condividiamo la spesa quando serve."
+      CONDITION: {convivenza: Pleasant}
+      AFFINITY_DELTA: 2
+      FRUSTRATION_DELTA: -1
+
+- DIALOGUE_ID: D037
+  CONTEXT: EMPTY_FRIDGE
+  SPEAKER_A: Opportunista
+  SPEAKER_B: Player
+  LINES:
+    - SPEAKER: Opportunista
+      TEXT: "Se compri qualcosa, portami qualcosa anche a me?"
+      CONDITION: {required_traits: [Opportunist], convivenza: Brotherhood}
+      AFFINITY_DELTA: 1
+      FRUSTRATION_DELTA: 0
+
+- DIALOGUE_ID: D038
+  CONTEXT: GREETING
+  SPEAKER_A: Affettuosa
+  SPEAKER_B: Player
+  LINES:
+    - SPEAKER: Affettuosa
+      TEXT: "Che bello vederti, come stai?"
+      CONDITION: {required_traits: [Affectionate]}
+      AFFINITY_DELTA: 3
+      FRUSTRATION_DELTA: -1
+
+- DIALOGUE_ID: D039
+  CONTEXT: NOISE_COMPLAINT
+  SPEAKER_A: Neat
+  SPEAKER_B: Player
+  LINES:
+    - SPEAKER: Neat
+      TEXT: "Il disordine e il rumore si accumulano, possiamo organizzare?"
+      CONDITION: {required_traits: [Meticulous], convivenza: Civil}
+      AFFINITY_DELTA: 1
+      FRUSTRATION_DELTA: -1
+
+- DIALOGUE_ID: D040
+  CONTEXT: CONFLICT
+  SPEAKER_A: All
+  SPEAKER_B: Player
+  LINES:
+    - SPEAKER: All
+      TEXT: "Basta litigare, questa casa ha bisogno di regole!"
+      CONDITION: {min_stat: {leadership: 0}, convivenza: Questionable}
+      AFFINITY_DELTA: -2
+      FRUSTRATION_DELTA: 4

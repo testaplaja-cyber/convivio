@@ -1,0 +1,35 @@
+"""Config package - Configurazioni centralizzate."""
+
+from config.constants import *
+
+__all__ = [
+    "FPS",
+    "DAYS",
+    "DAILY_MEALS_REQUIRED",
+    "DAILY_SLEEP_REQUIRED_HOURS",
+    "DELIVERY_MEAN_REAL_SECONDS",
+    "SPESA_DELIVERY_REAL_SECONDS",
+    "LOTTERY_TICKET_COST",
+    "SAVE_PATH",
+    "BG",
+    "TEXT",
+    "MUTED",
+    "ROOM_COL",
+    "OBJ_SOLID",
+    "OBJ_PASS",
+    "TABLE_CLEAN",
+    "TABLE_DIRTY",
+    "TABLE_CRUST",
+    "WC_COL",
+    "SHOWER_COL",
+    "WINDOW_COL",
+    "DOOR_COL",
+    "PANEL",
+    "DIM",
+    "REAL_SECONDS_PER_GAME_MINUTE",
+    "GAME_MINUTES_PER_REAL_SECOND",
+    "HYGIENE_DECAY_PER_GAME_MIN",
+    "BATHROOM_RISE_PER_GAME_MIN",
+    "FRU_FROM_LOW_HYGIENE_PER_MIN",
+    "FRU_FROM_HIGH_BATHROOM_PER_MIN",
+]

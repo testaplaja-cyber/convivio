@@ -1,0 +1,939 @@
+[
+    {
+        "id": "dlg_dirty_01",
+        "context": "DIRTY_TABLE",
+        "speaker_a": "Dr. Rossi",
+        "speaker_b": "PLAYER",
+        "lines": [
+            {
+                "speaker": "Dr. Rossi",
+                "text": "La tua mancanza di rispetto è notevole.",
+                "condition": {
+                    "min_stat": {},
+                    "convivenza": "Questionable",
+                    "required_traits": [
+                        "Meticoloso"
+                    ]
+                },
+                "affinity_delta": -5,
+                "frustration_delta": 2
+            },
+            {
+                "speaker": "PLAYER",
+                "text": "Posso pulire adesso, scusa.",
+                "condition": {
+                    "min_stat": {},
+                    "convivenza": "Questionable",
+                    "required_traits": []
+                },
+                "affinity_delta": 1,
+                "frustration_delta": -1
+            }
+        ]
+    },
+    {
+        "id": "dlg_dirty_02",
+        "context": "DIRTY_TABLE",
+        "speaker_a": "Nadia",
+        "speaker_b": "PLAYER",
+        "lines": [
+            {
+                "speaker": "Nadia",
+                "text": "Ancora i piatti sporchi? Non è difficile.",
+                "condition": {
+                    "convivenza": "Civil",
+                    "required_traits": [
+                        "Disordinato"
+                    ]
+                },
+                "affinity_delta": -3,
+                "frustration_delta": 1
+            },
+            {
+                "speaker": "PLAYER",
+                "text": "Hai ragione, li tolgo subito.",
+                "condition": {
+                    "convivenza": "Civil"
+                },
+                "affinity_delta": 0,
+                "frustration_delta": -1
+            }
+        ]
+    },
+    {
+        "id": "dlg_food_01",
+        "context": "FOOD_QUALITY",
+        "speaker_a": "Giona",
+        "speaker_b": "PLAYER",
+        "lines": [
+            {
+                "speaker": "Giona",
+                "text": "Questa è spazzatura!",
+                "condition": {
+                    "convivenza": "Questionable",
+                    "required_traits": [
+                        "Gourmet"
+                    ]
+                },
+                "affinity_delta": -8,
+                "frustration_delta": 3
+            },
+            {
+                "speaker": "PLAYER",
+                "text": "Mi dispiace, provo con un'altra ricetta.",
+                "condition": {
+                    "convivenza": "Questionable"
+                },
+                "affinity_delta": 0,
+                "frustration_delta": -1
+            }
+        ]
+    },
+    {
+        "id": "dlg_food_02",
+        "context": "FOOD_QUALITY",
+        "speaker_a": "Andrea",
+        "speaker_b": "PLAYER",
+        "lines": [
+            {
+                "speaker": "Andrea",
+                "text": "Finalmente qualità!",
+                "condition": {
+                    "convivenza": "Pleasant",
+                    "required_traits": [
+                        "Gourmet"
+                    ]
+                },
+                "affinity_delta": 5,
+                "frustration_delta": -2
+            },
+            {
+                "speaker": "PLAYER",
+                "text": "Felice che ti piaccia.",
+                "condition": {
+                    "convivenza": "Pleasant"
+                },
+                "affinity_delta": 1,
+                "frustration_delta": -1
+            }
+        ]
+    },
+    {
+        "id": "dlg_noise_01",
+        "context": "NOISE_COMPLAINT",
+        "speaker_a": "Elena",
+        "speaker_b": "PLAYER",
+        "lines": [
+            {
+                "speaker": "Elena",
+                "text": "Il rumore mi sveglia sempre, per favore abbassa.",
+                "condition": {
+                    "convivenza": "Civil",
+                    "required_traits": [
+                        "Sensibile al Rumore"
+                    ]
+                },
+                "affinity_delta": -3,
+                "frustration_delta": 2
+            },
+            {
+                "speaker": "PLAYER",
+                "text": "Ok, abbasserò la musica.",
+                "condition": {
+                    "convivenza": "Civil"
+                },
+                "affinity_delta": 1,
+                "frustration_delta": -1
+            }
+        ]
+    },
+    {
+        "id": "dlg_noise_02",
+        "context": "NOISE_COMPLAINT",
+        "speaker_a": "Luca",
+        "speaker_b": "PLAYER",
+        "lines": [
+            {
+                "speaker": "Luca",
+                "text": "Fate rumore? È il mio turno ora.",
+                "condition": {
+                    "convivenza": "Questionable",
+                    "required_traits": [
+                        "Ribelle"
+                    ]
+                },
+                "affinity_delta": -2,
+                "frustration_delta": 1
+            },
+            {
+                "speaker": "PLAYER",
+                "text": "Ok, cerchiamo un compromesso.",
+                "condition": {
+                    "convivenza": "Questionable"
+                },
+                "affinity_delta": 0,
+                "frustration_delta": -1
+            }
+        ]
+    },
+    {
+        "id": "dlg_bathroom_01",
+        "context": "BATHROOM_WAIT",
+        "speaker_a": "Occupant",
+        "speaker_b": "PLAYER",
+        "lines": [
+            {
+                "speaker": "Occupant",
+                "text": "Sto aspettando da 10 minuti!",
+                "condition": {
+                    "convivenza": "Questionable",
+                    "required_traits": [
+                        "Occupatore Seriale"
+                    ]
+                },
+                "affinity_delta": -4,
+                "frustration_delta": 3
+            },
+            {
+                "speaker": "PLAYER",
+                "text": "Mi dispiace, finisco subito.",
+                "condition": {
+                    "convivenza": "Questionable"
+                },
+                "affinity_delta": 0,
+                "frustration_delta": -1
+            }
+        ]
+    },
+    {
+        "id": "dlg_faction_01",
+        "context": "FACTION_OFFER",
+        "speaker_a": "Viola",
+        "speaker_b": "PLAYER",
+        "lines": [
+            {
+                "speaker": "Viola",
+                "text": "Siamo una squadra: unisciti a noi.",
+                "condition": {
+                    "convivenza": "Brotherhood",
+                    "min_stat": {
+                        "L": 4
+                    },
+                    "required_traits": [
+                        "Responsabile"
+                    ]
+                },
+                "affinity_delta": 6,
+                "frustration_delta": -2
+            },
+            {
+                "speaker": "PLAYER",
+                "text": "Cosa dovrei fare?",
+                "condition": {
+                    "convivenza": "Brotherhood"
+                },
+                "affinity_delta": 0,
+                "frustration_delta": 0
+            }
+        ]
+    },
+    {
+        "id": "dlg_personal_01",
+        "context": "PERSONAL_SPACE",
+        "speaker_a": "Il Territoriale",
+        "speaker_b": "PLAYER",
+        "lines": [
+            {
+                "speaker": "Il Territoriale",
+                "text": "Quello è il mio scaffale, non toccarlo.",
+                "condition": {
+                    "convivenza": "Questionable",
+                    "required_traits": [
+                        "Ribelle"
+                    ]
+                },
+                "affinity_delta": -4,
+                "frustration_delta": 2
+            },
+            {
+                "speaker": "PLAYER",
+                "text": "Scusa, non lo farò più.",
+                "condition": {
+                    "convivenza": "Questionable"
+                },
+                "affinity_delta": 1,
+                "frustration_delta": -1
+            }
+        ]
+    },
+    {
+        "id": "dlg_greeting_01",
+        "context": "GREETING",
+        "speaker_a": "Player",
+        "speaker_b": "Sofia",
+        "lines": [
+            {
+                "speaker": "Player",
+                "text": "Ciao Sofia!",
+                "condition": {
+                    "min_stat": {
+                        "I": 6
+                    },
+                    "convivenza": "Civil"
+                },
+                "affinity_delta": 1,
+                "frustration_delta": -1
+            },
+            {
+                "speaker": "Sofia",
+                "text": "Ciao! Come va oggi?",
+                "condition": {
+                    "convivenza": "Civil"
+                },
+                "affinity_delta": 1,
+                "frustration_delta": 0
+            }
+        ]
+    },
+    {
+        "id": "dlg_conflict_01",
+        "context": "CONFLICT",
+        "speaker_a": "Sabotatore",
+        "speaker_b": "PLAYER",
+        "lines": [
+            {
+                "speaker": "Sabotatore",
+                "text": "Non sai gestire le tue cose, guarda cosa succede.",
+                "condition": {
+                    "convivenza": "Belligerant",
+                    "required_traits": [
+                        "Passivo-Aggressiva"
+                    ]
+                },
+                "affinity_delta": -6,
+                "frustration_delta": 4
+            },
+            {
+                "speaker": "PLAYER",
+                "text": "Questo non va bene, parliamone.",
+                "condition": {
+                    "convivenza": "Belligerant"
+                },
+                "affinity_delta": -1,
+                "frustration_delta": -1
+            }
+        ]
+    },
+    {
+        "id": "dlg_emptyfridge_01",
+        "context": "EMPTY_FRIDGE",
+        "speaker_a": "Gourmet",
+        "speaker_b": "PLAYER",
+        "lines": [
+            {
+                "speaker": "Gourmet",
+                "text": "Il frigorifero è vuoto, che tragedia.",
+                "condition": {
+                    "convivenza": "Civil",
+                    "required_traits": [
+                        "Gourmet"
+                    ]
+                },
+                "affinity_delta": -3,
+                "frustration_delta": 2
+            },
+            {
+                "speaker": "PLAYER",
+                "text": "Faccio la spesa più tardi.",
+                "condition": {
+                    "convivenza": "Civil"
+                },
+                "affinity_delta": 0,
+                "frustration_delta": -1
+            }
+        ]
+    },
+    {
+        "id": "dlg_dirty_03",
+        "context": "DIRTY_TABLE",
+        "speaker_a": "Il Motore",
+        "speaker_b": "PLAYER",
+        "lines": [
+            {
+                "speaker": "Il Motore",
+                "text": "Se non pulisci ora, lo faccio io.",
+                "condition": {
+                    "convivenza": "Civil",
+                    "required_traits": [
+                        "Meticoloso"
+                    ]
+                },
+                "affinity_delta": -1,
+                "frustration_delta": 0
+            },
+            {
+                "speaker": "PLAYER",
+                "text": "Apprezzo l'aiuto, grazie.",
+                "condition": {
+                    "convivenza": "Civil"
+                },
+                "affinity_delta": 2,
+                "frustration_delta": -1
+            }
+        ]
+    },
+    {
+        "id": "dlg_food_03",
+        "context": "FOOD_QUALITY",
+        "speaker_a": "Il Parassita",
+        "speaker_b": "PLAYER",
+        "lines": [
+            {
+                "speaker": "Il Parassita",
+                "text": "Posso assaggiare?",
+                "condition": {
+                    "convivenza": "Pleasant",
+                    "required_traits": [
+                        "Parassita"
+                    ]
+                },
+                "affinity_delta": 1,
+                "frustration_delta": -1
+            },
+            {
+                "speaker": "PLAYER",
+                "text": "Prendi pure, ma non tutto.",
+                "condition": {
+                    "convivenza": "Pleasant"
+                },
+                "affinity_delta": 0,
+                "frustration_delta": 0
+            }
+        ]
+    },
+    {
+        "id": "dlg_noise_03",
+        "context": "NOISE_COMPLAINT",
+        "speaker_a": "Recluso",
+        "speaker_b": "PLAYER",
+        "lines": [
+            {
+                "speaker": "Recluso",
+                "text": "La notte è per dormire, fai piano.",
+                "condition": {
+                    "convivenza": "Civil",
+                    "required_traits": [
+                        "Insonne"
+                    ]
+                },
+                "affinity_delta": -2,
+                "frustration_delta": 1
+            },
+            {
+                "speaker": "PLAYER",
+                "text": "Va bene, spengo le luci.",
+                "condition": {
+                    "convivenza": "Civil"
+                },
+                "affinity_delta": 1,
+                "frustration_delta": -1
+            }
+        ]
+    },
+    {
+        "id": "dlg_bathroom_02",
+        "context": "BATHROOM_WAIT",
+        "speaker_a": "Occupant2",
+        "speaker_b": "PLAYER",
+        "lines": [
+            {
+                "speaker": "Occupant2",
+                "text": "Ho una vescica debole, scusa se insisto.",
+                "condition": {
+                    "convivenza": "Civil",
+                    "required_traits": [
+                        "Vescica Debole"
+                    ]
+                },
+                "affinity_delta": -1,
+                "frustration_delta": 2
+            },
+            {
+                "speaker": "PLAYER",
+                "text": "Tieniti, arrivo subito.",
+                "condition": {
+                    "convivenza": "Civil"
+                },
+                "affinity_delta": 1,
+                "frustration_delta": -1
+            }
+        ]
+    },
+    {
+        "id": "dlg_faction_02",
+        "context": "FACTION_OFFER",
+        "speaker_a": "La Leader",
+        "speaker_b": "PLAYER",
+        "lines": [
+            {
+                "speaker": "La Leader",
+                "text": "Organizziamo gli acquisti, unisciti.",
+                "condition": {
+                    "convivenza": "Pleasant",
+                    "min_stat": {
+                        "L": 5
+                    },
+                    "required_traits": [
+                        "Responsabile"
+                    ]
+                },
+                "affinity_delta": 4,
+                "frustration_delta": -1
+            },
+            {
+                "speaker": "PLAYER",
+                "text": "Mi interessa, dimmi come.",
+                "condition": {
+                    "convivenza": "Pleasant"
+                },
+                "affinity_delta": 1,
+                "frustration_delta": 0
+            }
+        ]
+    },
+    {
+        "id": "dlg_personal_02",
+        "context": "PERSONAL_SPACE",
+        "speaker_a": "Il Pragmatico",
+        "speaker_b": "PLAYER",
+        "lines": [
+            {
+                "speaker": "Il Pragmatico",
+                "text": "Etichettiamo gli spazi, è più efficiente.",
+                "condition": {
+                    "convivenza": "Civil",
+                    "required_traits": [
+                        "Minimalist"
+                    ]
+                },
+                "affinity_delta": 2,
+                "frustration_delta": -1
+            },
+            {
+                "speaker": "PLAYER",
+                "text": "Buona idea, ci metto mano.",
+                "condition": {
+                    "convivenza": "Civil"
+                },
+                "affinity_delta": 1,
+                "frustration_delta": 0
+            }
+        ]
+    },
+    {
+        "id": "dlg_greeting_02",
+        "context": "GREETING",
+        "speaker_a": "Player",
+        "speaker_b": "Marco",
+        "lines": [
+            {
+                "speaker": "Player",
+                "text": "Buongiorno Marco.",
+                "condition": {
+                    "convivenza": "Civil"
+                },
+                "affinity_delta": 1,
+                "frustration_delta": 0
+            },
+            {
+                "speaker": "Marco",
+                "text": "Oh, ciao. Hai qualche soldo?",
+                "condition": {
+                    "convivenza": "Civil",
+                    "required_traits": [
+                        "Parassita"
+                    ]
+                },
+                "affinity_delta": -1,
+                "frustration_delta": 1
+            }
+        ]
+    },
+    {
+        "id": "dlg_conflict_02",
+        "context": "CONFLICT",
+        "speaker_a": "Il Sabotatore",
+        "speaker_b": "PLAYER",
+        "lines": [
+            {
+                "speaker": "Il Sabotatore",
+                "text": "Vediamo se riesco a rovinare la tua giornata.",
+                "condition": {
+                    "convivenza": "Belligerant",
+                    "required_traits": [
+                        "Passivo-Aggressiva"
+                    ]
+                },
+                "affinity_delta": -7,
+                "frustration_delta": 4
+            },
+            {
+                "speaker": "PLAYER",
+                "text": "Preferisco parlare invece di lanciare accuse.",
+                "condition": {
+                    "convivenza": "Belligerant"
+                },
+                "affinity_delta": -1,
+                "frustration_delta": -2
+            }
+        ]
+    },
+    {
+        "id": "dlg_emptyfridge_02",
+        "context": "EMPTY_FRIDGE",
+        "speaker_a": "Sofia",
+        "speaker_b": "PLAYER",
+        "lines": [
+            {
+                "speaker": "Sofia",
+                "text": "C'è solo una mela...",
+                "condition": {
+                    "convivenza": "Civil"
+                },
+                "affinity_delta": -1,
+                "frustration_delta": 1
+            },
+            {
+                "speaker": "PLAYER",
+                "text": "Faccio la spesa ora.",
+                "condition": {
+                    "convivenza": "Civil"
+                },
+                "affinity_delta": 1,
+                "frustration_delta": -1
+            }
+        ]
+    },
+    {
+        "id": "dlg_dirty_04",
+        "context": "DIRTY_TABLE",
+        "speaker_a": "Il Monaco",
+        "speaker_b": "PLAYER",
+        "lines": [
+            {
+                "speaker": "Il Monaco",
+                "text": "La pulizia è sacra, mantieni l'ordine.",
+                "condition": {
+                    "convivenza": "Pleasant",
+                    "required_traits": [
+                        "Germofobico"
+                    ]
+                },
+                "affinity_delta": 2,
+                "frustration_delta": -1
+            },
+            {
+                "speaker": "PLAYER",
+                "text": "Capito, farò attenzione.",
+                "condition": {
+                    "convivenza": "Pleasant"
+                },
+                "affinity_delta": 1,
+                "frustration_delta": 0
+            }
+        ]
+    },
+    {
+        "id": "dlg_food_04",
+        "context": "FOOD_QUALITY",
+        "speaker_a": "Il Profeta",
+        "speaker_b": "PLAYER",
+        "lines": [
+            {
+                "speaker": "Il Profeta",
+                "text": "Il buon cibo ispira grandi idee.",
+                "condition": {
+                    "convivenza": "Pleasant",
+                    "required_traits": [
+                        "Ottimista"
+                    ]
+                },
+                "affinity_delta": 3,
+                "frustration_delta": -2
+            },
+            {
+                "speaker": "PLAYER",
+                "text": "Allora cuciniamo qualcosa di speciale.",
+                "condition": {
+                    "convivenza": "Pleasant"
+                },
+                "affinity_delta": 1,
+                "frustration_delta": 0
+            }
+        ]
+    },
+    {
+        "id": "dlg_noise_04",
+        "context": "NOISE_COMPLAINT",
+        "speaker_a": "Technophile",
+        "speaker_b": "PLAYER",
+        "lines": [
+            {
+                "speaker": "Technophile",
+                "text": "Posso tenere le cuffie?",
+                "condition": {
+                    "convivenza": "Civil",
+                    "required_traits": [
+                        "Dipendente Tech"
+                    ]
+                },
+                "affinity_delta": 1,
+                "frustration_delta": 0
+            },
+            {
+                "speaker": "PLAYER",
+                "text": "Sì, fallo pure.",
+                "condition": {
+                    "convivenza": "Civil"
+                },
+                "affinity_delta": 1,
+                "frustration_delta": -1
+            }
+        ]
+    },
+    {
+        "id": "dlg_bathroom_03",
+        "context": "BATHROOM_WAIT",
+        "speaker_a": "Gigi",
+        "speaker_b": "PLAYER",
+        "lines": [
+            {
+                "speaker": "Gigi",
+                "text": "Ho fretta, per favore fai in fretta.",
+                "condition": {
+                    "convivenza": "Civil",
+                    "required_traits": [
+                        "Intollerante"
+                    ]
+                },
+                "affinity_delta": -2,
+                "frustration_delta": 2
+            },
+            {
+                "speaker": "PLAYER",
+                "text": "Capito, ora è libero.",
+                "condition": {
+                    "convivenza": "Civil"
+                },
+                "affinity_delta": 1,
+                "frustration_delta": -1
+            }
+        ]
+    },
+    {
+        "id": "dlg_faction_03",
+        "context": "FACTION_OFFER",
+        "speaker_a": "Il Leader",
+        "speaker_b": "PLAYER",
+        "lines": [
+            {
+                "speaker": "Il Leader",
+                "text": "Con la tua leadership potremmo fare grandi cose.",
+                "condition": {
+                    "convivenza": "Pleasant",
+                    "min_stat": {
+                        "L": 6
+                    },
+                    "required_traits": [
+                        "Responsabile"
+                    ]
+                },
+                "affinity_delta": 5,
+                "frustration_delta": -2
+            },
+            {
+                "speaker": "PLAYER",
+                "text": "Sono pronto a provarci.",
+                "condition": {
+                    "convivenza": "Pleasant"
+                },
+                "affinity_delta": 2,
+                "frustration_delta": 0
+            }
+        ]
+    },
+    {
+        "id": "dlg_personal_03",
+        "context": "PERSONAL_SPACE",
+        "speaker_a": "L'Artista",
+        "speaker_b": "PLAYER",
+        "lines": [
+            {
+                "speaker": "L'Artista",
+                "text": "Non toccare le mie tele.",
+                "condition": {
+                    "convivenza": "Civil",
+                    "required_traits": [
+                        "Creativa"
+                    ]
+                },
+                "affinity_delta": -2,
+                "frustration_delta": 1
+            },
+            {
+                "speaker": "PLAYER",
+                "text": "Capisco, lascio tutto com'è.",
+                "condition": {
+                    "convivenza": "Civil"
+                },
+                "affinity_delta": 1,
+                "frustration_delta": 0
+            }
+        ]
+    },
+    {
+        "id": "dlg_greeting_03",
+        "context": "GREETING",
+        "speaker_a": "Player",
+        "speaker_b": "Elena",
+        "lines": [
+            {
+                "speaker": "Player",
+                "text": "Buongiorno Elena, come stai?",
+                "condition": {
+                    "min_stat": {
+                        "I": 5
+                    },
+                    "convivenza": "Civil"
+                },
+                "affinity_delta": 1,
+                "frustration_delta": 0
+            },
+            {
+                "speaker": "Elena",
+                "text": "Sto bene, grazie.",
+                "condition": {
+                    "convivenza": "Civil"
+                },
+                "affinity_delta": 1,
+                "frustration_delta": 0
+            }
+        ]
+    },
+    {
+        "id": "dlg_conflict_03",
+        "context": "CONFLICT",
+        "speaker_a": "Il Ladro",
+        "speaker_b": "PLAYER",
+        "lines": [
+            {
+                "speaker": "Il Ladro",
+                "text": "Se non guardi, prendo qualcosa.",
+                "condition": {
+                    "convivenza": "Belligerant",
+                    "required_traits": [
+                        "Parassita"
+                    ]
+                },
+                "affinity_delta": -6,
+                "frustration_delta": 3
+            },
+            {
+                "speaker": "PLAYER",
+                "text": "Non accadrà, farò attenzione.",
+                "condition": {
+                    "convivenza": "Belligerant"
+                },
+                "affinity_delta": -1,
+                "frustration_delta": -1
+            }
+        ]
+    },
+    {
+        "id": "dlg_emptyfridge_03",
+        "context": "EMPTY_FRIDGE",
+        "speaker_a": "Il Catalizzatore",
+        "speaker_b": "PLAYER",
+        "lines": [
+            {
+                "speaker": "Il Catalizzatore",
+                "text": "Possiamo trovare soluzioni creative con poco.",
+                "condition": {
+                    "convivenza": "Pleasant",
+                    "required_traits": [
+                        "Ottimista"
+                    ]
+                },
+                "affinity_delta": 2,
+                "frustration_delta": -2
+            },
+            {
+                "speaker": "PLAYER",
+                "text": "Allora sperimento qualcosa in cucina.",
+                "condition": {
+                    "convivenza": "Pleasant"
+                },
+                "affinity_delta": 1,
+                "frustration_delta": 0
+            }
+        ]
+    },
+    {
+        "id": "dlg_dirty_05",
+        "context": "DIRTY_TABLE",
+        "speaker_a": "Il Guaritore",
+        "speaker_b": "PLAYER",
+        "lines": [
+            {
+                "speaker": "Il Guaritore",
+                "text": "La pulizia aiuta anche la salute mentale.",
+                "condition": {
+                    "convivenza": "Pleasant",
+                    "required_traits": [
+                        "Salutista"
+                    ]
+                },
+                "affinity_delta": 2,
+                "frustration_delta": -2
+            },
+            {
+                "speaker": "PLAYER",
+                "text": "Allora pulisco subito.",
+                "condition": {
+                    "convivenza": "Pleasant"
+                },
+                "affinity_delta": 1,
+                "frustration_delta": 0
+            }
+        ]
+    },
+    {
+        "id": "dlg_food_05",
+        "context": "FOOD_QUALITY",
+        "speaker_a": "Il Sognatore",
+        "speaker_b": "PLAYER",
+        "lines": [
+            {
+                "speaker": "Il Sognatore",
+                "text": "Il sapore mi ricorda un viaggio.",
+                "condition": {
+                    "convivenza": "Pleasant",
+                    "required_traits": [
+                        "Creativa"
+                    ]
+                },
+                "affinity_delta": 3,
+                "frustration_delta": -1
+            },
+            {
+                "speaker": "PLAYER",
+                "text": "Raccontami di quel viaggio.",
+                "condition": {
+                    "convivenza": "Pleasant"
+                },
+                "affinity_delta": 1,
+                "frustration_delta": 0
+            }
+        ]
+    }
+]

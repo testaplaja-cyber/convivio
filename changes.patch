@@ -1,0 +1,32 @@
+# changes.patch - lightweight change bundle
+# This file lists modified/added files and brief summaries so you can review or apply them.
+# It's not a git-formatted diff (git is not available here); use it as a quick patch bundle.
+
+# Modified files:
+# - main.py: removed duplicated ROOMMATES_LEVEL_* blocks; main now uses canonical `models.meta`.
+# - CHANGELOG.md: appended 2026-02-04 refactor summary.
+# - tools/test_economy_balance.py: replaced duplicated PROTAGONISTS list with data built from `models.meta.LEVELS`.
+# - .github/workflows/ci.yml: added minimal CI workflow (ruff + pytest headless).
+# - README.md: added quick start and notes.
+# - .github/PULL_REQUEST_TEMPLATE.md: added PR template.
+# - PR_DESCRIPTION.md: draft PR description to paste into GitHub.
+# - COMMIT_MESSAGE.txt, PUSH_AND_PR.md: commit message and push instructions.
+# - tests/test_resource_manager.py, tests/test_save_load.py: added unit tests.
+# - core/resource_manager.py: present (unchanged here), used by UI modules.
+# - tests/test_theft_delivery.py: unchanged but used for headless smoke tests.
+
+# How to apply locally (recommended):
+# 1. Review the modified files in the workspace.
+# 2. Stage and commit locally with the provided `COMMIT_MESSAGE.txt`:
+#    git checkout -b refactor/logging-resource-manager
+#    git add -A
+#    git commit -F COMMIT_MESSAGE.txt
+#    git push -u origin refactor/logging-resource-manager
+# 3. Open a PR using `.github/PULL_REQUEST_TEMPLATE.md` and paste `PR_DESCRIPTION.md` as the body.
+
+# If you want a true git patch, run on your machine:
+#    git diff HEAD~1 HEAD > true_changes.patch
+# or, after committing, use:
+#    git format-patch -1 HEAD
+
+# Files are already present in the repository at their paths; inspect and commit as needed.
