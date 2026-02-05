@@ -250,6 +250,7 @@ class Game(MenuAndSystemDelegatesMixin, AnimationMixin, PersistenceMixin, GameEn
 
     # Animation constants
     CHAR_BOB_FREQUENCY: float = 1.5  # Hz (bobbing animation frequency)
+    CHAR_BOB_AMPLITUDE: float = 3.0  # pixels
 
     # Mypy helpers: declare commonly used attributes to satisfy attribute checks
     news_system: "NewsSystem"
