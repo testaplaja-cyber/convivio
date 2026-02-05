@@ -11,7 +11,9 @@ if TYPE_CHECKING:
     from models.character import Federica
     from models.food import FridgeState, PantryState
     from models.game_events import DeliveryState, Dialogue
-    from models.game_state import BankState, LotteryState, TimedEffect as _TimedEffect, TimeState
+    from models.game_state import BankState, LotteryState
+    from models.game_state import TimedEffect as _TimedEffect
+    from models.game_state import TimeState
     from models.intents import Intent
     from models.meta import Character, Level
     from systems.cooking import CookingSystem
@@ -128,22 +130,18 @@ from models.utils import (
     save_to_slot,
 )
 from systems.social_system import convivenza_from_score
-from ui.dialogue_ui import (
-    pump_popups as ui_pump_popups,
-    queue_popup as ui_queue_popup,
-    render_dialogue as ui_render_dialogue,
-    render_tooltip as ui_render_tooltip,
-    say as ui_say,
-    say_fede as ui_say_fede,
-)
+from ui.dialogue_ui import pump_popups as ui_pump_popups
+from ui.dialogue_ui import queue_popup as ui_queue_popup
+from ui.dialogue_ui import render_dialogue as ui_render_dialogue
+from ui.dialogue_ui import render_tooltip as ui_render_tooltip
+from ui.dialogue_ui import say as ui_say
+from ui.dialogue_ui import say_fede as ui_say_fede
 from ui.pause_ui import render_pause as ui_render_pause
 from ui.social_ui import render_social_menu as ui_render_social_menu
-from ui.ui_helpers import (
-    hovered_object as ui_hovered_object,
-    open_context_menu as ui_open_context_menu,
-    update_dialogue_fade as ui_update_dialogue_fade,
-    update_tooltip as ui_update_tooltip,
-)
+from ui.ui_helpers import hovered_object as ui_hovered_object
+from ui.ui_helpers import open_context_menu as ui_open_context_menu
+from ui.ui_helpers import update_dialogue_fade as ui_update_dialogue_fade
+from ui.ui_helpers import update_tooltip as ui_update_tooltip
 from utils import weighted_choice
 
 
@@ -821,171 +819,10 @@ class Game(MenuAndSystemDelegatesMixin, AnimationMixin, PersistenceMixin, GameEn
 
     def _load_from_slot_data(self, saved: "SavePayload") -> None:
         """Load game state from a save slot data dictionary"""
-        # Load rare events
-        r = saved.get("rare", {})
-        self.rare.flags = dict(r)
+        # Delegate to main_persistence.load_from_slot_data for conservative loading
+        from main_persistence import load_from_slot_data
 
-        # Load learned recipes
-        learned_list = saved.get("learned_recipes", [])
-        self.learned_recipes = set(learned_list)
-
-        # Load favorite team (if None, keep protagonist default)
-        saved_team = saved.get("favorite_team")
-        if saved_team is not None:
-            self.fede.favorite_team = str(saved_team)
-
-        # Load TV cooking show flag
-        self.tv_cooking_show_today_shown = bool(saved.get("tv_cooking_show_today_shown", False))
-
-        # Load window state
-        w = saved.get("window", {})
-        self.window.dirt = float(w.get("dirt", 0.0))
-        self.window.last_clean_day = int(w.get("last_clean_day", -1))
-        self.window.wind_chain_active = bool(w.get("wind_chain_active", False))
-        self.window.wind_chain_step = int(w.get("wind_chain_step", 0))
-        self.window.wind_chain_start_game_min = float(w.get("wind_chain_start_game_min", 0.0))
-
-        # Load weather
-        wea = saved.get("weather", {})
-        self.weather.kind = str(wea.get("kind", "Soleggiato"))
-        self.weather.next_change_game_min = float(wea.get("next_change_game_min", 360.0))
-
-        # Load fridge
-        items = []
-        fridge_raw = saved.get("fridge", {})
-        for raw_it in fridge_raw.get("items", []):
-            it_dict = raw_it
-            try:
-                it = FoodItem(
-                    name=str(it_dict.get("name", "")),
-                    nutrition=float(it_dict.get("nutrition", 0.0)),
-                    created_game_min=float(it_dict.get("created_game_min", 0.0)),
-                    base_quality=int(it_dict.get("base_quality", 1)),
-                    source=str(it_dict.get("source", "fridge")),
-                    correct_storage=str(it_dict.get("correct_storage", "fridge")),
-                    correct_ingredients=bool(it_dict.get("correct_ingredients", False)),
-                )
-                it.stored_in_fridge = bool(it_dict.get("stored_in_fridge", False))
-                items.append(it)
-            except Exception as e:
-                logger.debug(
-                    "Failed to restore fridge FoodItem from slot entry %s: %s",
-                    it_dict,
-                    e,
-                    exc_info=True,
-                )
-        self.fridge.items = items
-
-        # Load pantry
-        pantry_items = []
-        pantry_raw = saved.get("pantry", {})
-        for raw_it in pantry_raw.get("items", []):
-            it_dict = raw_it
-            try:
-                it = FoodItem(
-                    name=str(it_dict.get("name", "")),
-                    nutrition=float(it_dict.get("nutrition", 0.0)),
-                    created_game_min=float(it_dict.get("created_game_min", 0.0)),
-                    base_quality=int(it_dict.get("base_quality", 1)),
-                    source=str(it_dict.get("source", "pantry")),
-                    correct_storage=str(it_dict.get("correct_storage", "pantry")),
-                    correct_ingredients=bool(it_dict.get("correct_ingredients", False)),
-                )
-                it.stored_in_fridge = bool(it_dict.get("stored_in_fridge", False))
-                pantry_items.append(it)
-            except Exception as e:
-                logger.debug(
-                    "Failed to restore pantry FoodItem from slot entry %s: %s",
-                    it_dict,
-                    e,
-                    exc_info=True,
-                )
-        self.pantry.items = pantry_items
-
-        # Load lottery
-        lot_raw = saved.get("lottery", {})
-        lot = cast("LotteryPayload", lot_raw)
-        self.lottery.total_spent = float(lot.get("total_spent", 0.0))
-        self.lottery.total_won = float(lot.get("total_won", 0.0))
-        self.lottery.last_draw_day = int(lot.get("last_draw_day", -1))
-        self.lottery.last_draw_game_minutes = float(lot.get("last_draw_game_minutes", -1440.0))
-
-        for lot_entry in lot.get("winning_history", []):
-            try:
-                day = int(lot_entry[0])
-                matches = int(lot_entry[1])
-                winnings = float(lot_entry[2])
-                player_nums_raw = lot_entry[3] if len(lot_entry) > 3 else []
-                player_nums = [int(x) for x in list(player_nums_raw)]
-                hist_entry: tuple[int, int, float, list[int]] = (
-                    day,
-                    matches,
-                    winnings,
-                    player_nums,
-                )
-                self.lottery.winning_history.append(hist_entry)
-            except Exception as e:
-                logger.debug(
-                    "Skipping corrupted winning_history entry %s: %s", lot_entry, e, exc_info=True
-                )
-
-        for num_str, count in lot.get("number_frequency", {}).items():
-            try:
-                self.lottery.number_frequency[int(num_str)] = int(count)
-            except Exception as e:
-                logger.debug(
-                    "Invalid lottery number_frequency entry %s:%s — %s",
-                    num_str,
-                    count,
-                    e,
-                    exc_info=True,
-                )
-
-        # Load bank
-        b_raw = saved.get("bank", {})
-        b = cast("BankPayload", b_raw)
-        try:
-            self.bank.saldo = float(b.get("saldo", 20000.0))
-            # store ultimo_movimento as string to match BankState
-            self.bank.ultimo_movimento = str(b.get("ultimo_movimento", ""))
-            bank_history_local: list[tuple[str, float, str]] = []
-            for hist_item in b.get("history", []):
-                try:
-                    ts_val = float(hist_item[0])
-                    amt_val = float(hist_item[1])
-                    reason_str = str(hist_item[2])
-                    bank_history_local.append((str(ts_val), amt_val, reason_str))
-                except Exception as e:
-                    logger.debug(
-                        "Skipping corrupted bank history entry %s: %s", hist_item, e, exc_info=True
-                    )
-            if bank_history_local:
-                # keep only last 10 entries
-                self.bank.history = bank_history_local[-10:]
-        except Exception as e:
-            logger.debug("Failed to load bank state from slot: %s", e, exc_info=True)
-
-        # Load news
-        try:
-            n_raw = saved.get("news", {})
-            n = cast("NewsPayload", n_raw)
-            self.news.last_sports_check_day = int(n.get("last_sports_check_day", -1))
-            self.news.milan_last_result = n.get("milan_last_result") or None
-            news_articles_local: list[tuple[str, str, float]] = []
-            for art_item in n.get("articles", []):
-                try:
-                    headline = str(art_item[0])
-                    category = str(art_item[1])
-                    ts_val = float(art_item[2])
-                    news_articles_local.append((headline, category, ts_val))
-                except Exception as e:
-                    logger.debug(
-                        "Skipping corrupted news article entry %s: %s", art_item, e, exc_info=True
-                    )
-            if news_articles_local:
-                self.news.articles = news_articles_local[-10:]
-        except Exception as e:
-            logger.debug("Failed to load news state from slot: %s", e, exc_info=True)
+        load_from_slot_data(self, saved)
 
     # -------
 
@@ -2866,78 +2703,10 @@ class Game(MenuAndSystemDelegatesMixin, AnimationMixin, PersistenceMixin, GameEn
             self.lottery_handler.buy_quick_ticket(npc.name, count=5)
 
     def _build_save_payload(self) -> "SavePayload":
-        """Costruisce il payload per il salvataggio (evita duplicazione)"""
-        payload: SavePayload = {
-            "slot_info": f"{DAYS[self.time.day]} {fmt_time(self.time.minutes)}",
-            "rare": self.rare.flags,
-            "learned_recipes": list(self.learned_recipes),
-            "tv_cooking_show_today_shown": self.tv_cooking_show_today_shown,
-            "window": {
-                "dirt": self.window.dirt,
-                "last_clean_day": self.window.last_clean_day,
-                "wind_chain_active": self.window.wind_chain_active,
-                "wind_chain_step": self.window.wind_chain_step,
-                "wind_chain_start_game_min": self.window.wind_chain_start_game_min,
-            },
-            "weather": {
-                "kind": self.weather.kind,
-                "next_change_game_min": self.weather.next_change_game_min,
-            },
-            "fridge": {
-                "items": [
-                    {
-                        "name": it.name,
-                        "nutrition": it.nutrition,
-                        "created_game_min": it.created_game_min,
-                        "base_quality": it.base_quality,
-                        "source": it.source,
-                        "stored_in_fridge": it.stored_in_fridge,
-                        "correct_storage": it.correct_storage,
-                        "correct_ingredients": it.correct_ingredients,
-                    }
-                    for it in self.fridge.items
-                ]
-            },
-            "pantry": {
-                "items": [
-                    {
-                        "name": it.name,
-                        "nutrition": it.nutrition,
-                        "created_game_min": it.created_game_min,
-                        "base_quality": it.base_quality,
-                        "source": it.source,
-                        "stored_in_fridge": it.stored_in_fridge,
-                        "correct_storage": it.correct_storage,
-                        "correct_ingredients": it.correct_ingredients,
-                    }
-                    for it in self.pantry.items
-                ]
-            },
-            "lottery": {
-                "total_spent": self.lottery.total_spent,
-                "total_won": self.lottery.total_won,
-                "last_draw_day": self.lottery.last_draw_day,
-                "last_draw_game_minutes": self.lottery.last_draw_game_minutes,
-                "winning_history": [
-                    (d, m, w, pn if len(entry) == 4 else [])
-                    for entry in self.lottery.winning_history
-                    for (d, m, w, *rest) in [entry]
-                    for pn in ([rest[0]] if rest else [[]])
-                ],
-                "number_frequency": {str(k): v for k, v in self.lottery.number_frequency.items()},
-            },
-            "bank": {
-                "saldo": self.bank.saldo,
-                "ultimo_movimento": self.bank.ultimo_movimento,
-                "history": [(t, a, r) for (t, a, r) in self.bank.history],
-            },
-            "news": {
-                "last_sports_check_day": self.news.last_sports_check_day,
-                "milan_last_result": self.news.milan_last_result or "",
-                "articles": [(h, c, t) for (h, c, t) in self.news.articles],
-            },
-        }
-        return payload
+        """Delegate building save payload to `main_persistence.build_save_payload`."""
+        from main_persistence import build_save_payload
+
+        return build_save_payload(self)
 
     # -----------------------------
     # Actions
