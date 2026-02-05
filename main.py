@@ -248,6 +248,9 @@ class SavePayload(TypedDict, total=False):
 class Game(MenuAndSystemDelegatesMixin, AnimationMixin, PersistenceMixin, GameEngine):
     """Game class: wrapper around GameEngine with all game methods."""
 
+    # Animation constants
+    CHAR_BOB_FREQUENCY: float = 1.5  # Hz (bobbing animation frequency)
+
     # Mypy helpers: declare commonly used attributes to satisfy attribute checks
     news_system: "NewsSystem"
     audio_manager: "AudioManager"
