@@ -341,20 +341,20 @@ class GameEngine:
             from systems.npc import NPCSystem
             from systems.weather import WeatherSystem
 
-            self.menu_handler = MenuHandler(self)
-            self.news_handler = NewsHandler(self)
-            self.lottery_handler = LotteryHandler(self)
-            self.delivery_system = DeliverySystem(self)
+            self.menu_handler = MenuHandler(self)  # type: ignore[arg-type]
+            self.news_handler = NewsHandler(self)  # type: ignore[arg-type]
+            self.lottery_handler = LotteryHandler(self)  # type: ignore[arg-type]
+            self.delivery_system = DeliverySystem(self)  # type: ignore[arg-type]
             self.delivery_handler = self.delivery_system
-            self.house_system = HouseSystem(self)
-            self.needs_system = NeedsSystem(self)
-            self.weather_system = WeatherSystem(self)
-            self.events_system = EventsSystem(self)
-            self.health_system = HealthSystem(self)
-            self.gym_system = GymSystem(game=self)
-            self.hospital_system = HospitalSystem(game=self)
-            self.npc_system = NPCSystem(self)
-            self.affari_tuoi_system = AffariTuoiSystem(game=self)
+            self.house_system = HouseSystem(self)  # type: ignore[arg-type]
+            self.needs_system = NeedsSystem(self)  # type: ignore[arg-type]
+            self.weather_system = WeatherSystem(self)  # type: ignore[arg-type]
+            self.events_system = EventsSystem(self)  # type: ignore[arg-type]
+            self.health_system = HealthSystem(self)  # type: ignore[arg-type]
+            self.gym_system = GymSystem(game=self)  # type: ignore[arg-type]
+            self.hospital_system = HospitalSystem(game=self)  # type: ignore[arg-type]
+            self.npc_system = NPCSystem(self)  # type: ignore[arg-type]
+            self.affari_tuoi_system = AffariTuoiSystem(game=self)  # type: ignore[arg-type]
 
             # Social and dialogue
             self.social_system = SocialSystem()
