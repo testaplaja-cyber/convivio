@@ -86,13 +86,12 @@ from config import (
 # Import GameEngine from core
 from core.game_engine import GameEngine
 
+# Import LEVELS from models.meta
+from models.meta import LEVELS
+
 # Lightweight stubs for UI/constants that are referenced in many places
 # Provide minimal typed defaults so mypy sees them as defined during checks.
 OBJECT_TOOLTIPS: dict[str, str] = {}
-
-# Level definition alias (kept permissive to match runtime objects)
-LevelDef = object
-LEVELS: list[LevelDef] = []
 
 NIGHT_OVERLAY_ALPHA: int = 120
 BLACKOUT_OVERLAY_ALPHA: int = 200
