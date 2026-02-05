@@ -1,5 +1,5 @@
 from collections.abc import Callable
-from typing import TYPE_CHECKING, Literal, Optional, TypedDict, cast
+from typing import TYPE_CHECKING, Any, Literal, Optional, TypedDict, cast
 
 if TYPE_CHECKING:
     # TYPE_CHECKING for forward references
@@ -32,8 +32,12 @@ import math
 import random
 import sys
 
+# `pygame` may be unavailable in CI/tests; annotate as `Any` (declared) so mypy accepts later assignment
+pygame: Any
 try:
-    import pygame
+    import pygame as _pygame
+
+    pygame = _pygame
 except Exception:  # pygame may be unavailable in some CI/test environments
     pygame = None
 

@@ -9,13 +9,18 @@ from __future__ import annotations
 
 import logging
 from pathlib import Path
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any, cast
 
 if TYPE_CHECKING:
     import pygame
 
+# `pg` may be the pygame module or None at runtime; annotate to satisfy mypy
+pg: Any
+
 try:
-    import pygame as pg
+    import pygame as _pg
+
+    pg = _pg
 except Exception as e:  # pragma: no cover - pygame optional in static analysis
     logger = logging.getLogger(__name__)
     logger.debug("pygame import failed in ResourceManager: %s", e, exc_info=True)
@@ -37,7 +42,8 @@ class ResourceManager:
             return None
         surf = pg.Surface((w, h))
         surf.fill(color)
-        return surf
+        # explicitly cast to the pygame Surface for static checkers
+        return cast("pygame.Surface", surf)
 
     def load_image(self, rel_path: str, scale: float | None = None) -> pygame.Surface | None:
         """Load and cache an image.
@@ -64,10 +70,11 @@ class ResourceManager:
             return img
 
         try:
-            img = pg.image.load(str(full_path)).convert_alpha()
+            loaded = cast("pygame.Surface", pg.image.load(str(full_path)).convert_alpha())
             if scale:
-                w, h = img.get_size()
-                img = pg.transform.scale(img, (int(w * scale), int(h * scale)))
+                w, h = loaded.get_size()
+                loaded = pg.transform.scale(loaded, (int(w * scale), int(h * scale)))
+            img = loaded
         except Exception as e:
             logger.warning("Failed to load image %s: %s", full_path, e, exc_info=True)
             img = self._placeholder()
