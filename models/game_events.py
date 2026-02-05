@@ -28,7 +28,7 @@ class Dialogue:
     alpha: int = 255  # For fade in/out animations (0..255)
     fade_timer: float = 0.0  # Timer per fade animation
 
-    def show(self, title: str, lines: list[str], choices: list[Choice]):
+    def show(self, title: str, lines: list[str], choices: list[Choice]) -> None:
         """Mostra un dialogo senza fade-in animation."""
         self.open = True
         self.title = title
@@ -38,7 +38,7 @@ class Dialogue:
         self.alpha = 255  # Start fully visible (no fade)
         self.fade_timer = 0.0
 
-    def close(self):
+    def close(self) -> None:
         """Chiudi il dialogo con fade-out animation."""
         self.open = False
         self.alpha = 0
@@ -70,7 +70,7 @@ class DeliveryState:
     spesa_current_index: int = 0
     spesa_wrong_placements: dict[str, int] = field(default_factory=dict)
 
-    def reset(self):
+    def reset(self) -> None:
         """Reset della consegna."""
         # Preserve owner when resetting (so deliveries created for NPCs keep owner)
         owner = getattr(self, "owner", None)

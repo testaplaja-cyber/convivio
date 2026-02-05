@@ -82,7 +82,7 @@ class Room:
 class RoomManager:
     """Gestisce tutte le stanze del gioco."""
 
-    def __init__(self):
+    def __init__(self) -> None:
         """Inizializza il manager delle stanze."""
         self.rooms: dict[str, Room] = {}
         self.current_room_id: str = "kitchen_l1"  # Default spawn

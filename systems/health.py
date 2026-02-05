@@ -285,7 +285,7 @@ class HealthSystem:
         # Show popup when contracting disease. Call queue_popup in a
         # signature-tolerant way to support tests/mocks that accept either
         # 2 or 3 arguments.
-        def _call_queue_popup(title, lines, choices=None):
+        def _call_queue_popup(title: str, lines: list[str], choices: list | None = None) -> None:
             if not hasattr(self.game, "queue_popup"):
                 return
             try:

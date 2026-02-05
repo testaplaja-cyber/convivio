@@ -10,6 +10,7 @@ from logger import log_error, log_info
 from models import Intent
 
 if TYPE_CHECKING:
+    from game_protocol import GameProtocol
     from handlers.lottery_handler import LotteryHandler
     from handlers.news_handler import NewsHandler
 
@@ -28,7 +29,7 @@ class EventsSystem:
     - LOTTERY.*: Tutti gli intents per lotteria
     """
 
-    def __init__(self, game: "Game") -> None:
+    def __init__(self, game: "GameProtocol") -> None:
         """Inizializza il sistema degli eventi con riferimento al gioco.
 
         Args:
@@ -40,12 +41,14 @@ class EventsSystem:
     @property
     def news_handler(self) -> "NewsHandler":
         """Accede al news handler tramite GameEngine."""
-        return self.game.news_handler
+        handler: NewsHandler = self.game.news_handler
+        return handler
 
     @property
     def lottery_handler(self) -> "LotteryHandler":
         """Accede al lottery handler tramite GameEngine."""
-        return self.game.lottery_handler
+        handler: LotteryHandler = self.game.lottery_handler
+        return handler
 
     def handle_news_intent(self, intent: Intent) -> bool:
         """Processa un intent di notizie.

@@ -3,7 +3,7 @@
 ## Sommario
 Questo documento riassume i miglioramenti implementati sulla codebase di CONVIVIO in base alla valutazione del professore.
 
-**Data:** Febbraio 4, 2026  
+**Data:** Febbraio 4, 2026
 **Livello Attuale:** Refactoring per Production-Ready Quality
 
 ---

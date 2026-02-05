@@ -61,7 +61,8 @@ def get_region_traits(region: str) -> list[str]:
         List of personality trait strings
     """
     profile = get_region_profile(region)
-    return profile.get("traits", ["neutrale"])
+    traits: list[str] = profile.get("traits", ["neutrale"])
+    return traits
 
 
 def get_dialect(region: str) -> str:
@@ -74,7 +75,8 @@ def get_dialect(region: str) -> str:
         Dialect name
     """
     profile = get_region_profile(region)
-    return profile.get("dialect", "italiano")
+    dialect: str = profile.get("dialect", "italiano")
+    return dialect
 
 
 def get_dialogue_variant(region: str, context: str = "greeting") -> str:

@@ -19,7 +19,7 @@ from typing import TYPE_CHECKING
 from models.intents import Intent
 
 if TYPE_CHECKING:
-    from main import Game
+    from game_protocol import GameProtocol
 
 
 # 20 Premi standard per concorrenti (uno per regione)
@@ -106,7 +106,7 @@ class AffariTuoiState:
 class AffariTuoiSystem:
     """Sistema per la gestione del programma TV Affari Tuoi."""
 
-    def __init__(self, game: "Game") -> None:
+    def __init__(self, game: "GameProtocol") -> None:
         """Initialize Affari Tuoi system.
 
         Args:
@@ -225,7 +225,7 @@ class AffariTuoiSystem:
         self.state.player_has_effect = True
         self.state.effect_start_time = self.game.time.minutes
 
-    def update(self, state_or_dt: "Game | float", dt: float | None = None) -> list[Intent]:
+    def update(self, state_or_dt: "GameProtocol | float", dt: float | None = None) -> list[Intent]:
         """Update Affari Tuoi state each frame, emit Intent for effect expiration.
 
         Supports both new-style `update(state, dt)` and legacy `update(dt)` calls.
@@ -240,7 +240,10 @@ class AffariTuoiSystem:
         # Backward-compatibility: allow update(dt) legacy calls
         if dt is None or not hasattr(state_or_dt, "time"):
             # Legacy call pattern: update(dt)
-            dt = float(state_or_dt)
+            if isinstance(state_or_dt, (int, float)):
+                dt = float(state_or_dt)
+            else:
+                dt = 0.0
             state = getattr(self, "game", None)
         else:
             state = state_or_dt
@@ -249,7 +252,7 @@ class AffariTuoiSystem:
             return []
 
         self.game = state  # Update reference
-        intents = []
+        intents: list[Intent] = []
 
         # Get current time in minutes from start of day
         minutes_today = self.game.time.minutes % 1440

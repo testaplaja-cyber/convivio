@@ -1,9 +1,10 @@
 """Handler per la gestione delle notizie nel gioco"""
 
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, cast
 
 if TYPE_CHECKING:
-    from main import Game as GameType
+    from game_protocol import GameProtocol as GameType
+    from systems.news import NewsArticle
 
 
 class NewsHandler:
@@ -20,7 +21,10 @@ class NewsHandler:
     def generate_news(self) -> tuple[str, float]:
         """Genera una notizia random basata sulla fascia oraria e umore PG"""
         if self.game.news_system:
-            return self.game.news_system.get_daily_news(self.game.time, self.game.federica)
+            result: tuple[str, float] = self.game.news_system.get_daily_news(
+                self.game.time, self.game.federica
+            )
+            return result
         # Fallback per compatibilità
         return "Nessuna notizia disponibile", 0.0
 
@@ -80,7 +84,10 @@ class NewsHandler:
         self.game.news_system.generate_daily_news(self.game.time.day)
 
         # Ottieni notizie per la fascia oraria corrente
-        current_news = self.game.news_system.get_news_for_time_slot(self.game.time.minutes)
+        current_news = cast(
+            list["NewsArticle"],
+            self.game.news_system.get_news_for_time_slot(self.game.time.minutes),
+        )
 
         # Filtra per tipo
         if news_type == "sports":
@@ -102,13 +109,14 @@ class NewsHandler:
             return
 
         # Mostra la prima notizia non ancora vista
-        unread_news = [n for n in current_news if not n.seen]
+        unread_news: list[NewsArticle] = [n for n in current_news if not n.seen]
 
         if not unread_news:
             # Tutte viste, mostra comunque la prima
             news_to_show = current_news[0]
         else:
             news_to_show = unread_news[0]
+        # mypy: news_to_show is NewsArticle
 
         # Marca come vista
         self.game.news_system.mark_news_as_seen(news_to_show.id)

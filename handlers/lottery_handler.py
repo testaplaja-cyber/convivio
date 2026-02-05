@@ -2,7 +2,7 @@
 
 import logging
 import random
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, TypedDict, cast
 
 logger = logging.getLogger(__name__)
 
@@ -10,7 +10,14 @@ from config import DAYS, LOTTERY_DRAW_DAYS, LOTTERY_DRAW_HOUR, LOTTERY_TICKET_CO
 from utils import hour_of
 
 if TYPE_CHECKING:
-    from main import Game as GameType
+    from game_protocol import GameProtocol as GameType
+    from models.game_state import NPCTicket
+
+
+class ScratchGame(TypedDict):
+    label: str
+    cost: float
+    tiers: dict[int, float]
 
 
 class LotteryHandler:
@@ -20,7 +27,7 @@ class LotteryHandler:
         self.game = game
 
         # Gratta e Vinci (premi > costo)
-        self._scratch_games = {
+        self._scratch_games: dict[str, ScratchGame] = {
             "miliardario": {
                 "label": "Il Miliardario",
                 "cost": 5.0,
@@ -136,7 +143,7 @@ class LotteryHandler:
         ):
             return self.game.bank.spend(amount, reason)
 
-        wallets = getattr(self.game, "person_wallets", {})
+        wallets = cast(dict[str, float], getattr(self.game, "person_wallets", {}))
         bal = float(wallets.get(owner, 0.0))
         if bal >= amount:
             wallets[owner] = bal - amount
@@ -150,7 +157,7 @@ class LotteryHandler:
         ):
             self.game.bank.earn(amount, reason)
             return
-        wallets = getattr(self.game, "person_wallets", {})
+        wallets = cast(dict[str, float], getattr(self.game, "person_wallets", {}))
         wallets[owner] = wallets.get(owner, 0.0) + float(amount)
 
     def _get_ticket_count(self, person_name: str) -> int:
@@ -183,7 +190,9 @@ class LotteryHandler:
                 # cannot afford - skip further tickets
                 return
             numbers = sorted(random.sample(range(1, 91), 6))
-            self.game.lottery.npc_tickets.append({"owner": owner, "numbers": numbers})
+            self.game.lottery.npc_tickets.append(
+                cast("NPCTicket", {"owner": owner, "numbers": numbers})
+            )
             self.game.lottery.total_spent += LOTTERY_TICKET_COST
             self._increment_ticket_count(owner, 1)
 
@@ -390,7 +399,12 @@ class LotteryHandler:
 
         if self.game.lottery.winning_history:
             lines.append("Vincite recenti:")
-            for day, matches, winnings, _player_nums in self.game.lottery.winning_history[-5:]:
+            for entry in self.game.lottery.winning_history[-5:]:
+                if len(entry) == 4:
+                    day, matches, winnings, _player_nums = entry
+                else:
+                    day, matches, winnings = entry
+                    _player_nums = []
                 day_name = DAYS[day]
                 lines.append(f"  {day_name}: {matches} numeri = {winnings:.0f}€")
         else:
@@ -417,9 +431,10 @@ class LotteryHandler:
 
     def _roll_scratch_prize(self, game_key: str) -> float:
         data = self._scratch_games[game_key]
-        tiers = data["tiers"]
+        raw_tiers = data.get("tiers", {})
+        tiers: dict[int, float] = {int(k): float(v) for k, v in raw_tiers.items()}
         total_p = 0.0
-        weighted = []
+        weighted: list[tuple[int, float]] = []
         for prize, odds in tiers.items():
             p = 1.0 / float(odds)
             total_p += p
@@ -441,7 +456,6 @@ class LotteryHandler:
         data = self._scratch_games.get(game_key)
         if not data:
             return
-
         cost = float(data["cost"])
         if not self.game.bank.spend(cost, f"Gratta e Vinci: {data['label']}"):
             self.game.say_fede("Non ho abbastanza soldi per il biglietto.")
@@ -745,9 +759,12 @@ class LotteryHandler:
         your_numbers: list[int] = []
 
         if self.game.lottery.winning_history:
-            for day, match_count, win_amount, player_nums in reversed(
-                self.game.lottery.winning_history
-            ):
+            for entry in reversed(self.game.lottery.winning_history):
+                if len(entry) == 4:
+                    day, match_count, win_amount, player_nums = entry
+                else:
+                    day, match_count, win_amount = entry
+                    player_nums = []
                 if day == self.game.lottery.last_draw_day:
                     played_this_draw = True
                     matches = match_count
@@ -811,7 +828,8 @@ class LotteryHandler:
                 self._handle_loss()
 
         # NPC tickets
-        for ticket in list(self.game.lottery.npc_tickets):
+        tickets = cast(list["NPCTicket"], list(self.game.lottery.npc_tickets))
+        for ticket in tickets:
             owner = str(ticket.get("owner", ""))
             numbers = ticket.get("numbers", [])
             matches = len(set(numbers) & set(self.game.lottery.winning_numbers))
@@ -875,8 +893,14 @@ class LotteryHandler:
         if hasattr(self.game, "npc_system"):
             for npc_state in self.game.npc_system.npc_states:
                 if npc_state.character.name == name:
-                    return npc_state.character.voice(raw)
-        return raw if raw.endswith(".") else raw + "."
+                    voice_callable = getattr(npc_state.character, "voice", None)
+                    if callable(voice_callable):
+                        return str(voice_callable(raw))
+                    else:
+                        # Fallback if voice not callable
+                        return raw if raw.endswith(".") else raw + "."
+        result: str = raw if raw.endswith(".") else raw + "."
+        return result
 
     def _queue_ludopatico_reaction(self, owner: str, matches: int) -> None:
         if not owner:

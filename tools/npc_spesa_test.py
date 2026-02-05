@@ -4,11 +4,16 @@ import sys
 print("TEST SCRIPT START")
 # Ensure project root on sys.path so `from main import Game` works when running as a script
 sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), "..")))
-from main import Game
+from typing import TYPE_CHECKING, Any, cast
+
+if TYPE_CHECKING:
+    pass
 
 print("about to create Game")
 
-g = Game(3)
+from main import Game as ConcreteGame
+
+g = ConcreteGame(3)
 print("created Game")
 print("roommates", [r.name for r in g.roommates])
 owner = g.roommates[0].name if g.roommates else "Player"
@@ -22,7 +27,7 @@ if not ns_states:
 
 npc = ns_states[0]
 npc.current_action = "order_spesa"
-intents = g.npc_system.update(g, 0.1)
+intents = g.npc_system.update(cast(Any, g), 0.1)
 print("npc intents:", intents)
 
 pending = getattr(g, "pending_deliveries", [])
@@ -34,7 +39,7 @@ if pending:
     )
     # Fast-forward time to after ETA and run delivery update to trigger arrival
     g.real_elapsed += float(d.eta_real) + 0.1
-    intents_after = g.delivery_system.update(g, 0.1)
+    intents_after = g.delivery_system.update(cast(Any, g), 0.1)
     print("delivery intents after time travel:", intents_after)
     # Apply intents through intent router to mutate NPC state
     try:

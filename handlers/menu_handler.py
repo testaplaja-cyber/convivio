@@ -4,7 +4,7 @@ Estratto da main.py durante refactoring Fase 1
 """
 
 import logging
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, cast
 
 logger = logging.getLogger(__name__)
 
@@ -14,7 +14,8 @@ from models import Choice
 from models.utils import SAVE_SLOTS, fmt_time, get_save_slot_info, is_night
 
 if TYPE_CHECKING:
-    from main import Game as GameType
+    from game_protocol import GameProtocol as GameType
+    from models.game_events import DeliveryState
 
 
 class MenuHandler:
@@ -26,7 +27,7 @@ class MenuHandler:
     # -----------------------------
     # Phone Menus
     # -----------------------------
-    def open_phone(self):
+    def open_phone(self) -> None:
         """Menu principale telefono"""
         dayname = DAYS[self.game.time.day]
         t = fmt_time(self.game.time.minutes)
@@ -59,7 +60,7 @@ class MenuHandler:
         ]
         self.game.say("Smartphone", lines, choices)
 
-    def open_phone_order_menu(self):
+    def open_phone_order_menu(self) -> None:
         """Menu ordini cibo"""
         choices = []
         night = is_night(self.game.time.minutes)
@@ -101,7 +102,7 @@ class MenuHandler:
         choices.append(Choice("Indietro", "PHONE_BACK"))
         self.game.say("Ordina d'asporto", ["Scegli cosa ordinare."], choices)
 
-    def open_phone_altro_menu(self):
+    def open_phone_altro_menu(self) -> None:
         """Menu per ordinare elementi speciali (Altro)"""
         choices = []
         for name in ALTRO_MENU:
@@ -110,7 +111,7 @@ class MenuHandler:
         choices.append(Choice("Indietro", "PHONE_ORDER_MENU"))
         self.game.say("Altro", ["Scegli cosa ordinare."], choices)
 
-    def open_phone_spesa_menu(self):
+    def open_phone_spesa_menu(self) -> None:
         """Menu per ordinare ingredienti a domicilio con carrello"""
         choices = []
         spesa_items = [
@@ -162,20 +163,20 @@ class MenuHandler:
         if 0 <= self.game.spesa_last_sel < len(self.game.dialogue.choices):
             self.game.dialogue.sel = self.game.spesa_last_sel
 
-    def open_phone_view_other_spesa(self):
+    def open_phone_view_other_spesa(self) -> None:
         """Mostra le spese dei coinquilini e le consegne arrivate non ritirate."""
         lines = ["Spese coinquilini:\n"]
         choices = []
 
         # Pending arrived deliveries (non raccolte)
-        pending = getattr(self.game, "pending_deliveries", [])
+        pending = cast(list["DeliveryState"], getattr(self.game, "pending_deliveries", []))
         for d in pending:
             if getattr(d, "arrived", False) and (not getattr(d, "picked_up", False)) and d.owner:
                 label = f"{d.owner}: {getattr(d, 'food', 'Spesa')} (arrivata)"
                 choices.append(Choice(label, "VIEW_PENDING", d.owner))
 
         # Stored person_spesa (already picked up by owner)
-        ps = getattr(self.game, "person_spesa", {})
+        ps = cast(dict[str, list[tuple[str, int]]], getattr(self.game, "person_spesa", {}))
         for owner, items in ps.items():
             if not items:
                 continue
@@ -192,7 +193,7 @@ class MenuHandler:
 
         self.game.say("Spese coinquilini", lines, choices)
 
-    def open_phone_inventory(self):
+    def open_phone_inventory(self) -> None:
         """Mostra inventario e permette di rimettere cose in frigo"""
         if not self.game.fede.inventory:
             self.game.say("Inventario", ["Niente in mano"], [Choice("Indietro", "PHONE_BACK")])
@@ -218,7 +219,7 @@ class MenuHandler:
         choices.append(Choice("Chiudi", "PHONE_BACK"))
         self.game.say("Inventario", [f"Hai {len(self.game.fede.inventory)} cose in mano:"], choices)
 
-    def open_phone_bank(self):
+    def open_phone_bank(self) -> None:
         """Mostra saldo e ultimi movimenti"""
         lines = ["Banca\n"]
         lines.append(f"Saldo: {self.game.bank.saldo:.2f}€")
@@ -234,11 +235,11 @@ class MenuHandler:
         choices = [Choice("Indietro", "PHONE_BACK")]
         self.game.say("Banca", lines, choices)
 
-    def open_phone_news(self):
+    def open_phone_news(self) -> None:
         """Delega al news_handler"""
         self.game.news_handler.open_phone_news()
 
-    def open_phone_saves(self):
+    def open_phone_saves(self) -> None:
         """Menu per salvare/caricare gioco"""
         lines = ["Scegli uno slot. Salva per sovrascrivere."]
         choices = []
@@ -260,7 +261,7 @@ class MenuHandler:
     # -----------------------------
     # Inventory / Borsa Menus
     # -----------------------------
-    def open_inventory_menu(self):
+    def open_inventory_menu(self) -> None:
         """Menu borsa: inventario + salva/carica"""
         lines = ["Borsa\n"]
         choices = []
@@ -291,7 +292,7 @@ class MenuHandler:
         choices.append(Choice("Chiudi", "CLOSE"))
         self.game.say("Borsa", lines, choices)
 
-    def open_borsa_saves(self):
+    def open_borsa_saves(self) -> None:
         """Menu salvataggio dalla borsa"""
         lines = ["Scegli uno slot. Salva per sovrascrivere."]
         choices = []
@@ -310,7 +311,7 @@ class MenuHandler:
 
         self.game.say("Salva/Carica", lines, choices)
 
-    def inspect_item(self, idx: int):
+    def inspect_item(self, idx: int) -> None:
         """Ispeziona un oggetto dell'inventario"""
         if idx < 0 or idx >= len(self.game.fede.inventory):
             return
@@ -341,7 +342,7 @@ class MenuHandler:
     # -----------------------------
     # Recipe / Cooking Menus
     # -----------------------------
-    def show_recipes_menu(self):
+    def show_recipes_menu(self) -> None:
         """Mostra il menu con le ricette scoperte"""
         lines = ["Cosa cucini?\n"]
         choices = []
@@ -364,7 +365,7 @@ class MenuHandler:
         choices.append(Choice("Indietro", "CLOSE"))
         self.game.say("Cucina", lines, choices)
 
-    def show_recipe_ingredients(self, recipe_name: str):
+    def show_recipe_ingredients(self, recipe_name: str) -> None:
         """Mostra gli ingredienti di una ricetta imparata"""
         if recipe_name not in RECIPES:
             self.game.say_fede("Ricetta non trovata")
@@ -392,7 +393,7 @@ class MenuHandler:
         choices.append(Choice("Indietro", "SHOW_RECIPES"))
         self.game.say("Ricetta", lines, choices)
 
-    def select_recipe_ingredients(self, recipe_name: str):
+    def select_recipe_ingredients(self, recipe_name: str) -> None:
         """Selezione ingredienti per ricetta"""
         if recipe_name not in RECIPES:
             self.game.say_fede("Ricetta non trovata")
@@ -434,7 +435,7 @@ class MenuHandler:
     # -----------------------------
     # Lottery Stats Menu
     # -----------------------------
-    def open_lottery_stats(self):
+    def open_lottery_stats(self) -> None:
         """Menu statistiche della lotteria"""
         lines = ["Statistiche lotteria\n"]
 
@@ -444,9 +445,12 @@ class MenuHandler:
             return
 
         lines.append("Ultimi risultati:")
-        for _i, (day, matches, winnings, _player_nums) in enumerate(
-            self.game.lottery.winning_history[-5:], 1
-        ):
+        for _i, entry in enumerate(self.game.lottery.winning_history[-5:], 1):
+            if len(entry) == 4:
+                day, matches, winnings, _player_nums = entry
+            else:
+                day, matches, winnings = entry
+                _player_nums = []
             day_name = DAYS[day % 7]
             if matches == 0:
                 lines.append(f"  {day_name}: niente")
@@ -479,11 +483,11 @@ class MenuHandler:
     # -----------------------------
     # News / TV Menus
     # -----------------------------
-    def show_news_menu(self):
+    def show_news_menu(self) -> None:
         """Delega al news_handler"""
         self.game.news_handler.show_news_menu()
 
-    def show_news_viewer(self, news_type: str = "general"):
+    def show_news_viewer(self, news_type: str = "general") -> None:
         """Delega al news_handler"""
         self.game.news_handler.show_news_viewer(news_type)
 

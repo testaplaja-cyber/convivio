@@ -284,23 +284,30 @@ class TraitsCompat(list):
         self._map = mapping
 
     # Mapping-like interfaces
-    def items(self):
+    def items(self) -> Any:
         return self._map.items()
 
-    def keys(self):
+    def keys(self) -> Any:
         return self._map.keys()
 
-    def values(self):
+    def values(self) -> Any:
         return self._map.values()
 
-    def get(self, key, default=None):
-        return self._map.get(key, default)
-
-    def __getitem__(self, key):
+    def get(self, key: int | str, default: Any = None) -> Any:
         # Support both integer indexing and key lookup
         if isinstance(key, int):
             return list.__getitem__(self, key)
-        return self._map[key]
+        return self._map.get(key, default)
+
+    def __getitem__(self, key: object) -> Any:
+        # Support both integer indexing and key lookup
+        if isinstance(key, int):
+            return list.__getitem__(self, key)
+        if isinstance(key, slice):
+            return list.__getitem__(self, key)
+        if isinstance(key, str):
+            return self._map[key]
+        raise TypeError("Invalid key type for TraitsCompat.__getitem__")
 
 
 # Public `TRAITS` object: sequence + mapping compatibility

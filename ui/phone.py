@@ -1,15 +1,17 @@
 """Gestione menu phone e UI dialoghi"""
 
+from collections.abc import Callable
 import logging
 import random
+from typing import Any
 
 from core.resource_manager import ResourceManager
 
 # Resource manager for UI assets (uses project `assets/` folder)
-_rm = ResourceManager("assets")
+_rm: ResourceManager = ResourceManager("assets")
 
 
-def _load_ui_image(path: str, scale: float | None = None):
+def _load_ui_image(path: str, scale: float | None = None) -> Any | None:
     try:
         return _rm.load_image(path, scale)
     except Exception as e:
@@ -45,8 +47,8 @@ def open_phone(
     real_elapsed: float,
     time: TimeState,
     dialogue: Dialogue,
-    say_func,
-):
+    say_func: Callable[[str, list[str], list[Choice]], None],
+) -> None:
     """Apre il menu principale dello smartphone"""
     dayname = DAYS[time.day]
     t = fmt_time(time.minutes)
@@ -76,7 +78,9 @@ def open_phone(
 # ============================================================================
 
 
-def open_phone_order_menu(fede: Federica, time: TimeState, say_func):
+def open_phone_order_menu(
+    fede: Federica, time: TimeState, say_func: Callable[[str, list[str], list[Choice]], None]
+) -> None:
     """Menu per ordinare cibo d'asporto"""
     choices = []
     night = is_night(time.minutes)
@@ -125,7 +129,7 @@ def open_phone_order_menu(fede: Federica, time: TimeState, say_func):
     say_func("Ordina d'asporto", ["Scegli cosa ordinare."], choices)
 
 
-def open_phone_altro_menu(say_func):
+def open_phone_altro_menu(say_func: Callable[[str, list[str], list[Choice]], None]) -> None:
     """Menu per ordinare elementi speciali (Altro)."""
     choices = []
     for name in ALTRO_MENU:
@@ -136,8 +140,11 @@ def open_phone_altro_menu(say_func):
 
 
 def open_phone_spesa_menu(
-    spesa_cart: dict[str, int], spesa_last_sel: int, say_func, dialogue: Dialogue
-):
+    spesa_cart: dict[str, int],
+    spesa_last_sel: int,
+    say_func: Callable[[str, list[str], list[Choice]], None],
+    dialogue: Dialogue,
+) -> None:
     """Menu per ordinare ingredienti a domicilio con carrello"""
     choices = []
     spesa_items = [
@@ -198,7 +205,9 @@ def open_phone_spesa_menu(
 # ============================================================================
 
 
-def open_phone_bank(bank: BankState, say_func):
+def open_phone_bank(
+    bank: BankState, say_func: Callable[[str, list[str], list[Choice]], None]
+) -> None:
     """Mostra saldo e ultimi movimenti (fino a 10)"""
     lines = ["Banca\n"]
     lines.append(f"Saldo: {bank.saldo:.2f}€")
@@ -254,7 +263,12 @@ def generate_sports_news() -> tuple[str, float]:
     return (result_text, marker)
 
 
-def open_phone_news(fede: Federica, time: TimeState, news: NewsState, say_func):
+def open_phone_news(
+    fede: Federica,
+    time: TimeState,
+    news: NewsState,
+    say_func: Callable[[str, list[str], list[Choice]], None],
+) -> None:
     """Mostra le notizie e genera notizie sportive durante i weekend."""
     lines = ["Notizie\n"]
 
@@ -299,7 +313,9 @@ def open_phone_news(fede: Federica, time: TimeState, news: NewsState, say_func):
 # ============================================================================
 
 
-def open_phone_inventory(fede: Federica, say_func):
+def open_phone_inventory(
+    fede: Federica, say_func: Callable[[str, list[str], list[Choice]], None]
+) -> None:
     """Mostra inventario e permette di rimettere cose in frigo"""
     if not fede.inventory:
         say_func("Inventario", ["Niente in mano"], [Choice("Indietro", "PHONE_BACK")])
@@ -331,7 +347,12 @@ def open_phone_inventory(fede: Federica, say_func):
     )
 
 
-def inspect_item(fede: Federica, bank: BankState, idx: int, say_func):
+def inspect_item(
+    fede: Federica,
+    bank: BankState,
+    idx: int,
+    say_func: Callable[[str, list[str], list[Choice]], None],
+) -> None:
     """Ispeziona un oggetto dell'inventario"""
     if idx < 0 or idx >= len(fede.inventory):
         return

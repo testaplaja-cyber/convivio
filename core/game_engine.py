@@ -3,10 +3,12 @@
 import logging
 from pathlib import Path
 import random
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING, Any, cast
 
 if TYPE_CHECKING:
-    pass
+    from systems.cooking import CookingSystem
+
+from typing import Any as _Any
 
 import pygame
 
@@ -320,7 +322,7 @@ class GameEngine:
         self.events = self._build_events()
 
         # Initialize cooking system (will be set by Game subclass)
-        self.cooking_system = None
+        self.cooking_system: CookingSystem | None = None
 
         self._intro()
 
@@ -347,14 +349,15 @@ class GameEngine:
             self.delivery_system = DeliverySystem(self)  # type: ignore[arg-type]
             self.delivery_handler = self.delivery_system
             self.house_system = HouseSystem(self)  # type: ignore[arg-type]
-            self.needs_system = NeedsSystem(self)  # type: ignore[arg-type]
-            self.weather_system = WeatherSystem(self)  # type: ignore[arg-type]
-            self.events_system = EventsSystem(self)  # type: ignore[arg-type]
-            self.health_system = HealthSystem(self)  # type: ignore[arg-type]
-            self.gym_system = GymSystem(game=self)  # type: ignore[arg-type]
-            self.hospital_system = HospitalSystem(game=self)  # type: ignore[arg-type]
-            self.npc_system = NPCSystem(self)  # type: ignore[arg-type]
-            self.affari_tuoi_system = AffariTuoiSystem(game=self)  # type: ignore[arg-type]
+            # Systems expect a Game-like object; cast to Any to satisfy differing annotations
+            self.needs_system = NeedsSystem(cast(_Any, self))
+            self.weather_system = WeatherSystem(cast(_Any, self))
+            self.events_system = EventsSystem(cast(_Any, self))
+            self.health_system = HealthSystem(cast(_Any, self))
+            self.gym_system = GymSystem(game=cast(_Any, self))
+            self.hospital_system = HospitalSystem(game=cast(_Any, self))
+            self.npc_system = NPCSystem(cast(_Any, self))
+            self.affari_tuoi_system = AffariTuoiSystem(game=cast(_Any, self))
 
             # Social and dialogue
             self.social_system = SocialSystem()
@@ -402,7 +405,8 @@ class GameEngine:
 
         coll = any(o.get("solid") and spawn_rect.colliderect(o["rect"]) for o in self.objects)
         if coll:
-            spawn_rect = None
+            # Find alternative spawn location
+            spawn_rect = pygame.Rect(0, 0, 0, 0)  # Placeholder that will be replaced
             padding = 20
             for yy in range(self.room.y + padding, self.room.bottom - fh - padding, 60):
                 for xx in range(self.room.x + padding, self.room.right - fw - padding, 60):
@@ -482,7 +486,7 @@ class GameEngine:
             if effect.expire_frustrazione != 0.0:
                 self.fede.add_frustrazione(effect.expire_frustrazione)
 
-    def _init_world_items(self):
+    def _init_world_items(self) -> None:
         """Inizializza gli oggetti nel mondo"""
         tavolo = next((o for o in self.objects if o["id"] == "tavolo"), None)
         if not tavolo:
@@ -503,7 +507,7 @@ class GameEngine:
         )
         self.world_items = [wallet, keys]
 
-    def _take_item(self, item: Item):
+    def _take_item(self, item: Item) -> None:
         """Prende un oggetto dal tavolo e lo mette in inventario"""
         if item.in_inventory:
             return
@@ -519,18 +523,18 @@ class GameEngine:
     # - Game class in main.py eredita da GameEngine e mantiene tutta la logica di gioco
     # - FASE 7B+ estrarranno game loop methods (run, update, render) quando ready
 
-    def _load_persistent(self):
+    def _load_persistent(self) -> None:
         """Load persistent game state. To be implemented in Game class."""
         pass
 
-    def _build_events(self):
+    def _build_events(self) -> list:
         """Build game events. To be implemented in Game class."""
         return []
 
-    def _intro(self):
+    def _intro(self) -> None:
         """Show intro dialogue. To be implemented in Game class."""
         pass
 
-    def say_fede(self, text: str, choices: list[Choice]):
+    def say_fede(self, text: str, choices: list[Choice]) -> None:
         """Show dialogue. To be implemented in Game class."""
         pass

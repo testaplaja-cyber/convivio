@@ -1,7 +1,8 @@
 """Sistema di gestione della casa e sporcizia - FASE 10 Refactoring + Phase 7C Intent migration"""
 
+from collections.abc import Callable
 import random
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any
 
 from config import DIRT_TICK_REAL_SECONDS, PASSIVE_FRU_CRUST, PASSIVE_FRU_DIRTY
 from models import clamp
@@ -149,12 +150,12 @@ class HouseSystem:
 
 
 def update_house(
-    house,
-    fede,
-    dialogue,
+    house: Any,
+    fede: Any,
+    dialogue: Any,
     dt: float,
-    queue_popup_func,
-):
+    queue_popup_func: Callable[[str, list[str]], None],
+) -> None:
     """Aggiorna lo stato della casa e gestisce la frustrazione passiva dalla sporcizia"""
     state = house.table_state()
     if state == "CLEAN":

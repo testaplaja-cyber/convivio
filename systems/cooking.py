@@ -10,7 +10,7 @@ This module handles:
 Extracted in FASE 9A from Game class for modularity.
 """
 
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, TypedDict
 
 from data_food import FOOD_STORAGE_LOCATIONS, INGREDIENT_NUTRITION, RECIPES
 from models import FoodItem, Intent, calculate_recipe_nutrition
@@ -18,13 +18,22 @@ from models.intents import IntentType
 from models.trait_effects import get_trait_effects
 
 if TYPE_CHECKING:
-    from main import Game
+    from game_protocol import GameProtocol
 
 
 class CookingSystem:
     """Manages all cooking-related game logic."""
 
-    def __init__(self, game: "Game") -> None:
+    # temporary selector state used by interactive recipe selection UI
+    class RecipeSelectorState(TypedDict):
+        recipe_name: str
+        required_ingredients: list[tuple[str, int]]
+        selected_ingredients: list[tuple[str, int]]
+        current_idx: int
+
+    _recipe_selector_state: RecipeSelectorState | None = None
+
+    def __init__(self, game: "GameProtocol") -> None:
         """Initialize cooking system with game reference.
 
         Args:
@@ -32,7 +41,7 @@ class CookingSystem:
         """
         self.game = game
 
-    def update(self, state: "Game", dt: float) -> list[Intent]:
+    def update(self, state: "GameProtocol", dt: float) -> list[Intent]:
         """Update cooking process state and emit intents.
 
         Args:
@@ -42,7 +51,8 @@ class CookingSystem:
         Returns:
             List of Intent (COOKING_PROGRESS, COOKING_READY, COOKING_BURNED)
         """
-        intents = []
+
+        intents: list[Intent] = []
 
         if not state.cooking.is_cooking:
             return intents
@@ -89,6 +99,8 @@ class CookingSystem:
             # Emit ready intent when within ready window. Do not set one-time
             # flags here to keep behavior deterministic across direct and
             # registry-driven calls in tests; upstream systems should dedupe.
+            # mypy: ensure cooking_item is present when is_cooking is True
+            assert state.cooking.cooking_item is not None
             item_name = state.cooking.cooking_item.name
 
             intents.append(
@@ -106,6 +118,7 @@ class CookingSystem:
         if elapsed >= burn_time:
             # Emit burned intent when past burn_time. Upstream handlers can
             # deduplicate if necessary.
+            assert state.cooking.cooking_item is not None
             intents.append(
                 Intent(
                     intent_type=IntentType.COOKING_BURNED,
@@ -137,8 +150,10 @@ class CookingSystem:
             base += 0.020
         elif temp == "tiepido":
             base += 0.010
-        mod = self.game._mods()
-        return base * mod["food_relief_mult"]
+        from typing import cast
+
+        mod = cast(dict[str, float], self.game._mods())
+        return float(base * mod.get("food_relief_mult", 1.0))
 
     def count_ingredient(self, ingredient_name: str) -> int:
         """Count ingredient across fridge and pantry.
@@ -553,6 +568,7 @@ class CookingSystem:
             }
 
         state = self._recipe_selector_state
+        assert state is not None
 
         if state["current_idx"] >= len(state["required_ingredients"]):
             selected_names = {ing[0] for ing in state["selected_ingredients"]}

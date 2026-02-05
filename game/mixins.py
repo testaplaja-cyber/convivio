@@ -14,35 +14,37 @@ class MenuAndSystemDelegatesMixin:
     Note: Implementer (Game class) must conform to GameProtocol for proper typing.
     """
 
-    def open_phone_inventory(self: GameProtocol):
+    def open_phone_inventory(self: GameProtocol) -> None:
         """Delega al menu_handler"""
         self.menu_handler.open_phone_inventory()
 
-    def open_phone_bank(self: GameProtocol):
+    def open_phone_bank(self: GameProtocol) -> None:
         """Delega al menu_handler"""
         self.menu_handler.open_phone_bank()
 
     def generate_news(self: GameProtocol) -> tuple[str, float]:
         """Delega al news_handler"""
-        return self.news_handler.generate_news()
+        result: tuple[str, float] = self.news_handler.generate_news()
+        return result
 
     def generate_sports_news(self: GameProtocol) -> tuple[str, float]:
         """Delega al news_handler"""
-        return self.news_handler.generate_sports_news()
+        result: tuple[str, float] = self.news_handler.generate_sports_news()
+        return result
 
-    def open_phone_news(self: GameProtocol):
+    def open_phone_news(self: GameProtocol) -> None:
         """Delega al news_handler"""
         self.news_handler.open_phone_news()
 
-    def inspect_item(self: GameProtocol, idx: int):
+    def inspect_item(self: GameProtocol, idx: int) -> None:
         """Delega al menu_handler"""
         self.menu_handler.inspect_item(idx)
 
-    def open_lottery_stats(self: GameProtocol):
+    def open_lottery_stats(self: GameProtocol) -> None:
         """Delega al menu_handler"""
         self.menu_handler.open_lottery_stats()
 
-    def open_phone_saves(self: GameProtocol):
+    def open_phone_saves(self: GameProtocol) -> None:
         """Delega al menu_handler"""
         self.menu_handler.open_phone_saves()
 
@@ -50,11 +52,11 @@ class MenuAndSystemDelegatesMixin:
         """Delega al menu_handler"""
         self.menu_handler.show_affari_tuoi_channel()
 
-    def show_news_menu(self: GameProtocol):
+    def show_news_menu(self: GameProtocol) -> None:
         """Delega al menu_handler"""
         self.menu_handler.show_news_menu()
 
-    def show_news_viewer(self: GameProtocol, news_type: str = "general"):
+    def show_news_viewer(self: GameProtocol, news_type: str = "general") -> None:
         """Delega al menu_handler"""
         self.menu_handler.show_news_viewer(news_type)
 

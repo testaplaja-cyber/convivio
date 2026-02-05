@@ -229,24 +229,24 @@ class Federica:
             pass
         return t if t.endswith(".") else t + "."
 
-    def add_frustrazione(self, amount: float):
+    def add_frustrazione(self, amount: float) -> None:
         """Aggiungi frustrazione, moltiplicato per archetipi."""
         mult = 1.0
         if self.arch.intollerante:
             mult *= 1.18
         self.needs.frustrazione = max(0.0, self.needs.frustrazione + amount * mult)
 
-    def add_meal(self, amount: float):
+    def add_meal(self, amount: float) -> None:
         """Aggiungi pasti, clamped a [0, DAILY_MEALS_REQUIRED]."""
         self.needs.meals_today = clamp(self.needs.meals_today + amount, 0.0, DAILY_MEALS_REQUIRED)
 
-    def add_sleep(self, hours: float):
+    def add_sleep(self, hours: float) -> None:
         """Aggiungi ore di sonno, clamped a [0, DAILY_SLEEP_REQUIRED_HOURS]."""
         self.needs.sleep_today_hours = clamp(
             self.needs.sleep_today_hours + hours, 0.0, DAILY_SLEEP_REQUIRED_HOURS
         )
 
-    def set_animation(self, state: str):
+    def set_animation(self, state: str) -> None:
         """Imposta lo stato di animazione."""
         if self.animation_state != state:
             self.animation_state = state

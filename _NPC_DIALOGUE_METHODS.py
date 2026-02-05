@@ -1,11 +1,13 @@
 """Metodi helper per dialoghi NPC iniziati."""
 
+from typing import Any
+
 from models.game_events import Choice
 
 # Aggiungi questi metodi alla classe Game in main.py
 
 
-def _check_npc_want_talk(self) -> None:
+def _check_npc_want_talk(self: Any) -> None:
     """Check se un NPC vicino vuole parlare e apri dialogo."""
     if not hasattr(self, "npc_system"):
         return
@@ -26,7 +28,7 @@ def _check_npc_want_talk(self) -> None:
             break
 
 
-def _open_npc_dialogue(self, npc_name: str) -> None:
+def _open_npc_dialogue(self: Any, npc_name: str) -> None:
     """Apre un dialogo iniziato dall'NPC con 3 opzioni di risposta."""
     from systems.npc_dialogue import NPCDialogueTone, dialogue_to_choices, get_random_npc_dialogue
 
@@ -59,7 +61,7 @@ def _open_npc_dialogue(self, npc_name: str) -> None:
     self.say(npc_name, [dialogue.opening_line], choices)
 
 
-def _handle_npc_response(self, npc_name: str, response) -> None:
+def _handle_npc_response(self: Any, npc_name: str, response: Any) -> None:
     """Gestisce la risposta del player a un dialogo NPC."""
     # Aggiorna affinity
     if hasattr(self, "social_system"):

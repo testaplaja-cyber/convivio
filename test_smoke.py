@@ -1,8 +1,12 @@
 import random
+from typing import TYPE_CHECKING, Any, cast
 
 import pygame
 
 from handlers.lottery_handler import LotteryHandler
+
+if TYPE_CHECKING:
+    pass
 from models.character import Federica
 from models.game_state import LotteryState
 from models.meta import PROTAGONIST_LEVEL_3, generate_random_roommates
@@ -30,12 +34,13 @@ class FakeTime:
 
 
 class FakeGame:
-    pass
+    def __getattr__(self, name: str) -> Any:
+        return None
 
 
 if __name__ == "__main__":
     random.seed(1)
-    G = FakeGame()
+    G = cast(Any, FakeGame())
     G.time = FakeTime()
     G.bank = FakeBank(500.0)
     G.person_wallets = {}

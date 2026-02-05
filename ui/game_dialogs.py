@@ -14,7 +14,7 @@ tracking menu selection state.
 from typing import TYPE_CHECKING
 
 if TYPE_CHECKING:
-    from main import Game
+    from game_protocol import GameProtocol
 
 
 class GameDialogManager:
@@ -24,7 +24,7 @@ class GameDialogManager:
     Handles dialog composition without mutating core game state.
     """
 
-    def __init__(self, game: "Game") -> None:
+    def __init__(self, game: "GameProtocol") -> None:
         """Initialize dialog manager with game reference.
 
         Args:

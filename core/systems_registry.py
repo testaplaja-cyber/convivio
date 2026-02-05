@@ -44,7 +44,7 @@ class SystemsRegistry:
         >>> registry.update_all(dt=0.016)
     """
 
-    def __init__(self):
+    def __init__(self) -> None:
         """Inizializza registry vuoto."""
         self._systems: dict[str, Any] = {}
         self._priorities: dict[str, int] = {}

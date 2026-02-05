@@ -19,17 +19,19 @@ try:
 except Exception as e:  # pragma: no cover - pygame optional in static analysis
     logger = logging.getLogger(__name__)
     logger.debug("pygame import failed in ResourceManager: %s", e, exc_info=True)
-    pg = None  # type: ignore
+    pg = None
 
 logger = logging.getLogger(__name__)
 
 
 class ResourceManager:
-    def __init__(self, assets_root: str | Path | None = None):
+    def __init__(self, assets_root: str | Path | None = None) -> None:
         self.assets_root = Path(assets_root) if assets_root else Path(".")
-        self._images: dict[str, pygame.Surface] = {}
+        self._images: dict[str, pygame.Surface | None] = {}
 
-    def _placeholder(self, w: int = 64, h: int = 64, color=(200, 0, 0)) -> pygame.Surface | None:
+    def _placeholder(
+        self, w: int = 64, h: int = 64, color: tuple[int, int, int] = (200, 0, 0)
+    ) -> pygame.Surface | None:
         """Create a simple placeholder surface when loading fails."""
         if pg is None:
             return None

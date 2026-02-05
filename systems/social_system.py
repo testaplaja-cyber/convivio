@@ -229,8 +229,8 @@ class SocialSystem:
 
     def update(
         self,
-        inhabitants: dict[str, Any] | object,
-        house_state: dict | float,
+        inhabitants: dict[str, Any] | Any,
+        house_state: dict[str, Any] | float,
     ) -> list:
         """
         Update social state each game tick.

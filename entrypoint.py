@@ -42,13 +42,18 @@ def bootstrap_game(selected_level: int = 3) -> None:
         selected_level: Game difficulty level (1-10), default 3.
     """
     # Import after pygame is initialized
-    from main import Game
+    from typing import TYPE_CHECKING
+
+    if TYPE_CHECKING:
+        pass
 
     logger = logging.getLogger(__name__)
     logger.info("Bootstrap: Starting CONVIVIO Game with level %d", selected_level)
 
     try:
-        game = Game(selected_level)
+        from main import Game as ConcreteGame
+
+        game = ConcreteGame(selected_level)
         game.run()
     except KeyboardInterrupt:
         logger.info("Game interrupted by user")

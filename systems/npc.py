@@ -3,7 +3,7 @@
 from dataclasses import dataclass, field
 import logging
 import random
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any
 
 import pygame
 
@@ -130,9 +130,20 @@ class NPCSystem:
                 return True
 
         # Check collision with room objects (frigo, tavolo, letto, etc.)
-        if hasattr(self.game, "objects"):
-            for obj in self.game.objects:
-                if obj.get("solid") and npc_rect.colliderect(obj["rect"]):
+        objs = getattr(self.game, "objects", [])
+        for obj in objs:
+            # obj expected to be a mapping with 'solid' and 'rect'
+            try:
+                o: dict[str, Any] = obj  # conservative local typing
+            except Exception:
+                o = {}
+            if o.get("solid"):
+                rect = o.get("rect")
+                if (
+                    rect is not None
+                    and isinstance(rect, pygame.Rect)
+                    and npc_rect.colliderect(rect)
+                ):
                     return True
 
         return False
@@ -378,7 +389,8 @@ class NPCSystem:
         """Get center position of a game object by ID."""
         obj = next((o for o in self.game.objects if o["id"] == object_id), None)
         if obj:
-            return obj["rect"].center
+            center: tuple[int, int] = obj["rect"].center
+            return center
         return None
 
     def _execute_npc_action(self, npc: NPCState, npc_id: int) -> None:

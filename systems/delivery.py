@@ -19,7 +19,7 @@ from models.intents import Intent, IntentType
 from utils import is_night, weighted_choice
 
 if TYPE_CHECKING:
-    from main import Game as GameType
+    from game_protocol import GameProtocol as GameType
 
 
 class DeliverySystem:
@@ -289,7 +289,7 @@ class DeliverySystem:
             # Clear cart only for player - NPC cart is not shared
             return True
 
-    def update(self, state: "Game", dt: float) -> list[Intent]:
+    def update(self, state: "GameType", dt: float) -> list[Intent]:
         """Aggiorna lo stato della consegna attiva, emit Intent for state changes.
 
         Args:
@@ -303,7 +303,7 @@ class DeliverySystem:
         intents: list[Intent] = []
 
         # Helper to process a single delivery-like object and emit intents
-        def _process_delivery(d: DeliveryState):
+        def _process_delivery(d: DeliveryState) -> None:
             nonlocal intents
             if not d.active or d.picked_up or d.lost:
                 return

@@ -22,7 +22,7 @@ class EventBus:
         Moved to 10,20
     """
 
-    def __init__(self):
+    def __init__(self) -> None:
         """Inizializza event bus con registri vuoti."""
         self._listeners: dict[str, list[Callable]] = defaultdict(list)
         self._event_history: list[tuple[str, dict[str, Any]]] = []

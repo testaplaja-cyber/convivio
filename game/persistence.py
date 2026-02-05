@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import logging
 import random
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING
 
 from config import DAYS, WEATHER_CHANGE_MAX_GAME_MIN, WEATHER_CHANGE_MIN_GAME_MIN
 from models.food import FoodItem
@@ -12,6 +12,9 @@ from models.utils import fmt_time, load_save, save_state
 
 if TYPE_CHECKING:
     from game_protocol import GameProtocol
+
+    # Import SavePayload for precise typing during type-checking
+    from main import SavePayload
 
 logger = logging.getLogger(__name__)
 
@@ -22,7 +25,7 @@ class PersistenceMixin:
     Note: Implementer (Game class) must conform to GameProtocol for proper typing.
     """
 
-    def _load_persistent(self: GameProtocol):
+    def _load_persistent(self: GameProtocol) -> None:
         saved = load_save()
         self.rare.flags = dict(saved.get("rare", {}))
 
@@ -136,6 +139,8 @@ class PersistenceMixin:
                 self.lottery.npc_tickets.append({"owner": owner, "numbers": numbers})
             except Exception as e:
                 logger.debug("Failed to restore npc_ticket entry %s: %s", t, e, exc_info=True)
+                # Append NPCTicket-compatible dict
+                self.lottery.npc_tickets.append({"owner": owner, "numbers": numbers})
 
         self.lottery.tickets_by_person = {
             str(k): int(v) for k, v in lot.get("tickets_by_person", {}).items()
@@ -195,7 +200,7 @@ class PersistenceMixin:
         except Exception as e:
             logger.debug("Failed to load news state from slot: %s", e, exc_info=True)
 
-    def _save_persistent(self: GameProtocol):
+    def _save_persistent(self: GameProtocol) -> None:
         # Info to show in save slot menu
         day_name = DAYS[self.time.day]
         time_str = fmt_time(self.time.minutes)
@@ -252,7 +257,13 @@ class PersistenceMixin:
                 "total_won": self.lottery.total_won,
                 "last_draw_day": self.lottery.last_draw_day,
                 "last_draw_game_minutes": self.lottery.last_draw_game_minutes,
-                "winning_history": [(d, m, w, pn) for d, m, w, pn in self.lottery.winning_history],
+                # Normalize entries to 4-tuples for save compatibility
+                "winning_history": [
+                    (d, m, w, pn if len(entry) == 4 else [])
+                    for entry in self.lottery.winning_history
+                    for (d, m, w, *rest) in [entry]
+                    for pn in ([rest[0]] if rest else [[]])
+                ],
                 "number_frequency": {str(k): v for k, v in self.lottery.number_frequency.items()},
                 "npc_tickets": [
                     {"owner": t.get("owner", ""), "numbers": t.get("numbers", [])}
@@ -276,7 +287,7 @@ class PersistenceMixin:
         }
         save_state(payload)
 
-    def _load_from_slot_data(self: GameProtocol, saved: dict[str, Any]):
+    def _load_from_slot_data(self: GameProtocol, saved: SavePayload) -> None:
         """Load game state from a save slot data dictionary"""
         # Load rare events
         r = saved.get("rare", {})
@@ -289,7 +300,7 @@ class PersistenceMixin:
         # Load favorite team (if None, keep protagonist default)
         saved_team = saved.get("favorite_team")
         if saved_team is not None:
-            self.fede.favorite_team = saved_team
+            self.fede.favorite_team = str(saved_team)
 
         # Load TV cooking show flag
         self.tv_cooking_show_today_shown = bool(saved.get("tv_cooking_show_today_shown", False))
@@ -412,13 +423,18 @@ class PersistenceMixin:
                 )
 
         self.lottery.npc_tickets = []
-        for t in lot.get("npc_tickets", []):
+        for ticket_entry in lot.get("npc_tickets", []):
             try:
-                owner = str(t.get("owner", ""))
-                numbers = list(t.get("numbers", []))
+                owner = str(ticket_entry.get("owner", ""))
+                numbers = list(ticket_entry.get("numbers", []))
                 self.lottery.npc_tickets.append({"owner": owner, "numbers": numbers})
             except Exception as e:
-                logger.debug("Failed to restore npc_ticket entry %s: %s", t, e, exc_info=True)
+                logger.debug(
+                    "Failed to restore npc_ticket entry %s: %s",
+                    ticket_entry,
+                    e,
+                    exc_info=True,
+                )
 
         self.lottery.tickets_by_person = {
             str(k): int(v) for k, v in lot.get("tickets_by_person", {}).items()
@@ -438,10 +454,10 @@ class PersistenceMixin:
         self.bank.history = []
         for hist_entry in b.get("history", []):
             try:
-                t = str(hist_entry[0])
+                ts = str(hist_entry[0])
                 amt = float(hist_entry[1])
                 reason = str(hist_entry[2])
-                self.bank.history.append((t, amt, reason))
+                self.bank.history.append((ts, amt, reason))
             except (ValueError, IndexError, TypeError) as e:
                 logger.debug(
                     "Skipping corrupted bank history entry %s: %s",

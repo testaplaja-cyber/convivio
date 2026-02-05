@@ -10,7 +10,7 @@ from logger import log_error, log_info
 from models import Intent
 
 if TYPE_CHECKING:
-    from main import Game
+    from game_protocol import GameProtocol
 
 
 class NewsSystemIntent:
@@ -22,7 +22,7 @@ class NewsSystemIntent:
     - NEWS.MARK_SEEN: Marca notizia come vista
     """
 
-    def __init__(self, game: "Game") -> None:
+    def __init__(self, game: "GameProtocol") -> None:
         """Inizializza il sistema di notizie.
 
         Args:

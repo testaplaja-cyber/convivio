@@ -1,11 +1,15 @@
 import cProfile
 import pstats
+from typing import TYPE_CHECKING
 
-from main import Game
+if TYPE_CHECKING:
+    pass
 
 
 def profile_frames(frames: int = 500):
-    game = Game()
+    from main import Game as ConcreteGame
+
+    game = ConcreteGame()
     pr = cProfile.Profile()
     pr.enable()
     game.run_with_intents(frames=frames)

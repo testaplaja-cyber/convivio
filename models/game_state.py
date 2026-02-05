@@ -1,6 +1,12 @@
 """Game state models: time, house, economy, lottery, news."""
 
 from dataclasses import dataclass, field
+from typing import TypedDict
+
+
+class NPCTicket(TypedDict):
+    owner: str
+    numbers: list[int]
 
 
 def clamp(v: float, lo: float, hi: float) -> float:
@@ -56,19 +62,19 @@ class HouseState:
     boundary_state_at_3: str | None = None
     dirt_tick_timer: float = DIRT_TICK_REAL_SECONDS
 
-    def _roll_boundary_1(self):
+    def _roll_boundary_1(self) -> None:
         """Randomizza stato sporco a livello 1."""
         import random
 
         self.boundary_state_at_1 = "CLEAN" if random.random() < 0.5 else "DIRTY"
 
-    def _roll_boundary_3(self):
+    def _roll_boundary_3(self) -> None:
         """Randomizza stato sporco a livello 3."""
         import random
 
         self.boundary_state_at_3 = "DIRTY" if random.random() < 0.5 else "CRUST"
 
-    def add_dirt(self, amount_points: int = 1):
+    def add_dirt(self, amount_points: int = 1) -> None:
         """Aggiungi sporcizia."""
         old = self.dirt_points
         self.dirt_points = int(clamp(self.dirt_points + amount_points, 0, 4))
@@ -83,7 +89,7 @@ class HouseState:
         if self.dirt_points < 3:
             self.boundary_state_at_3 = None
 
-    def clean_table(self):
+    def clean_table(self) -> None:
         """Pulisci il tavolo completamente."""
         self.dirt_points = 0
         self.boundary_state_at_1 = None
@@ -128,13 +134,17 @@ class BankState:
             return True
         return False
 
-    def earn(self, amount: float, reason: str):
+    def earn(self, amount: float, reason: str) -> None:
         """Guadagna denaro."""
         self.saldo += amount
         self.ultimo_movimento = f"+{amount:.2f}€ {reason}"
         self.history.append(("", amount, reason))
         if len(self.history) > 10:
             self.history.pop(0)
+
+    def withdraw(self, amount: float, reason: str) -> bool:
+        """Alias for `spend` used by some callers (keeps backwards compatibility)."""
+        return self.spend(amount, reason)
 
 
 @dataclass
@@ -145,7 +155,7 @@ class RentState:
     giorni_mancanti: int = 7
     insoluto: bool = False
 
-    def tick_day(self):
+    def tick_day(self) -> None:
         """Decrementa giorni mancanti."""
         self.giorni_mancanti -= 1
 
@@ -172,7 +182,7 @@ class LotteryState:
     total_won: float = 0.0
 
     # Biglietti NPC (superenalotto multiplo)
-    npc_tickets: list[dict] = field(default_factory=list)
+    npc_tickets: list[NPCTicket] = field(default_factory=list)
 
     # Contatori per sblocchi per persona
     tickets_by_person: dict[str, int] = field(default_factory=dict)
@@ -183,10 +193,16 @@ class LotteryState:
     last_processed_draw_day: int = -1
 
     # Statistiche
-    winning_history: list[tuple[int, int, float, list[int]]] = field(default_factory=list)
+    # Accept either legacy 3-tuples (day, matches, winnings) or
+    # modern 4-tuples (day, matches, winnings, player_nums)
+    winning_history: list[tuple[int, int, float, list[int]] | tuple[int, int, float]] = field(
+        default_factory=list
+    )
     number_frequency: dict[int, int] = field(default_factory=dict)
     consecutive_wins: int = 0
     consecutive_losses: int = 0
+    # Optional cooldown field referenced by game logic
+    cooldown_days: int = 0
 
 
 @dataclass

@@ -10,7 +10,7 @@ from logger import log_error, log_info
 from models import Intent
 
 if TYPE_CHECKING:
-    from main import Game
+    from game_protocol import GameProtocol
 
 
 class LotterySystemIntent:
@@ -25,7 +25,7 @@ class LotterySystemIntent:
     - LOTTERY.SHOW_STATS: Mostra statistiche
     """
 
-    def __init__(self, game: "Game") -> None:
+    def __init__(self, game: "GameProtocol") -> None:
         """Inizializza il sistema di lotteria.
 
         Args:
@@ -123,7 +123,8 @@ class LotterySystemIntent:
                     log_info("LotterySystem", f"Ticket purchased: {msg}")
                 else:
                     log_error("LotterySystem", f"Purchase failed: {msg}")
-                return success
+                result: bool = success
+                return result
 
             return False
         except Exception as e:
@@ -144,7 +145,8 @@ class LotterySystemIntent:
                 result = self.game.lottery_handler.check_draw_time()
                 if result:
                     log_info("LotterySystem", "Lottery draw occurred")
-                return result
+                draw_result: bool = bool(result)
+                return draw_result
 
             return False
         except Exception as e:

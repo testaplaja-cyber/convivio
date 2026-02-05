@@ -13,13 +13,13 @@ from data_food import DELIVERY_MENU, PRICE_MAP
 from utils import is_night, weighted_choice
 
 if TYPE_CHECKING:
-    from main import Game
+    from game_protocol import GameProtocol
 
 
 class DeliveryHandler:
     """Gestisce tutte le operazioni relative alle consegne"""
 
-    def __init__(self, game: "Game") -> None:
+    def __init__(self, game: "GameProtocol") -> None:
         self.game = game
 
     def start_delivery(self, selection: str | tuple[str, float]) -> None:
@@ -103,7 +103,9 @@ class DeliveryHandler:
     def start_spesa_delivery(self, owner: str | None = None) -> bool:
         """Ordina il carrello spesa (delegates to DeliverySystem)."""
         if hasattr(self.game, "delivery_system"):
-            return self.game.delivery_system.start_spesa_delivery(owner=owner)
+            from typing import cast as type_cast
+
+            return type_cast(bool, self.game.delivery_system.start_spesa_delivery(owner=owner))
         return False
 
         if not self.game.spesa_cart:

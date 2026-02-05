@@ -1,8 +1,10 @@
-from typing import Any
+from typing import TYPE_CHECKING, Any, cast
 
 import pygame
 
-from models.character import Item
+if TYPE_CHECKING:
+    from main import NearbyCandidate, NearbyItemCandidate, NearbyObjectCandidate
+
 from models.game_events import Choice
 
 
@@ -66,7 +68,7 @@ def hovered_object(game: Any) -> dict[str, Any] | None:
     return candidates[0][1]
 
 
-def open_context_menu(game: Any, candidates: list[dict[str, Any]]) -> None:
+def open_context_menu(game: Any, candidates: list["NearbyCandidate"]) -> None:
     """Open a context menu with nearby interactions."""
     game.dialogue.close()
 
@@ -89,11 +91,11 @@ def open_context_menu(game: Any, candidates: list[dict[str, Any]]) -> None:
 
     for candidate in candidates:
         if candidate.get("type") == "item":
-            item: Item = candidate["item"]
+            item = cast("NearbyItemCandidate", candidate)["item"]
             item_idx = game.world_items.index(item) if item in game.world_items else -1
             choices.append(Choice(f"📦 Prendi: {item.name}", "CONTEXT_ITEM_TAKE", item_idx))
         else:
-            obj_id = candidate["id"]
+            obj_id = cast("NearbyObjectCandidate", candidate)["id"]
             action = action_labels.get(obj_id, "Interagisci")
             choices.append(Choice(action, "CONTEXT_INTERACT", obj_id))
 

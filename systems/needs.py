@@ -1,6 +1,7 @@
 """Sistema di gestione dei bisogni - FASE 9C Refactoring + Phase 7D Intent migration"""
 
-from typing import TYPE_CHECKING
+from collections.abc import Callable
+from typing import TYPE_CHECKING, Any
 
 from config import BATHROOM_RISE_PER_GAME_MIN, HYGIENE_DECAY_PER_GAME_MIN
 from models import clamp
@@ -273,12 +274,12 @@ class NeedsSystem:
 
 
 def update_needs(
-    fede,
-    rare,
+    fede: Any,
+    rare: Any,
     dt_game_minutes: float,
     mods: dict,
-    queue_popup_func,
-):
+    queue_popup_func: Callable[[str, list[str]], None],
+) -> None:
     """Aggiorna i bisogni del personaggio e gestisce le reazioni critiche"""
     fede.needs.hygiene_today = clamp(
         fede.needs.hygiene_today - HYGIENE_DECAY_PER_GAME_MIN * dt_game_minutes,

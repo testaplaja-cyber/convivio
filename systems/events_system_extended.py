@@ -14,7 +14,7 @@ import random
 from typing import TYPE_CHECKING, Any
 
 if TYPE_CHECKING:
-    from main import Game as GameType
+    from game_protocol import GameProtocol as GameType
 
 
 class EventCategory(Enum):
@@ -148,7 +148,7 @@ class StatsGatedEvent:
 class StatsGatedEventSystem:
     """Manages random event pool and triggering."""
 
-    def __init__(self):
+    def __init__(self) -> None:
         """Initialize event system."""
         self.events: dict[str, StatsGatedEvent] = {}
         # Currently active events
@@ -228,7 +228,7 @@ class StatsGatedEventSystem:
 
         return changes
 
-    def update(self, state: object = None, dt: float = 0.0) -> list:
+    def update(self, state: Any = None, dt: float = 0.0) -> list[Any]:
         """Update events system (SystemsRegistry interface). Returns empty intent list.
 
         This is a minimal compatibility shim so the system can be called by
@@ -586,7 +586,7 @@ class SeasonalDiseaseSystem:
         return []
 
 
-def update(state: object = None, dt: float = 0.0) -> list:
+def update(state: Any = None, dt: float = 0.0) -> list[Any]:
     """Update events system (SystemsRegistry interface). Returns empty intent list."""
     return []
 

@@ -47,7 +47,8 @@ def load_dialogues(path: str) -> list[dict[str, Any]]:
         List of dialogue dicts as stored in the JSON
     """
     with open(path, encoding="utf-8") as f:
-        return json.load(f)
+        data: list[dict[str, Any]] = json.load(f)
+        return data
 
 
 def _condition_matches(
@@ -149,7 +150,7 @@ from pathlib import Path
 from systems.social_system import ConvivenzaLevel
 
 try:
-    import yaml  # type: ignore
+    import yaml  # type: ignore[import-untyped]
 except Exception as e:  # pragma: no cover - optional dependency
     yaml = None
     logger.debug("PyYAML not available: %s", e)
@@ -1777,7 +1778,7 @@ class DialogueSystem:
     Manages dialogue triggering, selection, and effects application.
     """
 
-    def __init__(self):
+    def __init__(self) -> None:
         """Initialize dialogue system."""
         self.dialogues = DIALOGUES
         self.dialogue_cooldown: dict[str, int] = {}

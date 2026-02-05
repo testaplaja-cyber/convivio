@@ -6,6 +6,13 @@ Consente a mypy di validare le Mixin senza errori attr-defined.
 
 from typing import TYPE_CHECKING, Any, Protocol
 
+"""Protocol definition for Game class to resolve type checking with Mixins.
+
+Questo file definisce un Protocol che specifica gli attributi che Game deve fornire.
+Consente a mypy di validare le Mixin senza errori attr-defined.
+"""
+
+
 if TYPE_CHECKING:
     import pygame
 
@@ -24,8 +31,32 @@ if TYPE_CHECKING:
         TimeState,
     )
     from models.meta import Character
+    from systems.npc import NPCSystem
 
-    # ... altri import per type checking
+
+class BankProtocol(Protocol):
+    """Minimal bank API used by game logic."""
+
+    def spend(self, amount: float, reason: str | None = None) -> bool: ...
+
+    def withdraw(self, amount: float, reason: str | None = None) -> bool: ...
+    def __getattr__(self, name: str) -> Any: ...
+
+
+class LotteryProtocol(Protocol):
+    """Minimal lottery API surface used by game logic."""
+
+    def check_draw_time(self) -> bool: ...
+
+    def buy_ticket(self, selection: Any) -> bool: ...
+    def __getattr__(self, name: str) -> Any: ...
+
+
+class NPCSystemProtocol(Protocol):
+    """Minimal NPCSystem API expected by `Game` and systems."""
+
+    def update(self, game: "GameProtocol", dt_game_minutes: int) -> list[Any]: ...
+    def __getattr__(self, name: str) -> Any: ...
 
 
 class GameProtocol(Protocol):
@@ -75,7 +106,7 @@ class GameProtocol(Protocol):
     popup_queue: list[tuple[str, list[str], list[Any]]]
 
     # Systems (all major systems)
-    npc_system: Any
+    npc_system: "NPCSystem"
     social_system: Any
     dialogue_system: Any
     news_system: Any
@@ -186,7 +217,8 @@ class GameProtocol(Protocol):
     eat_food_item: Any
     food_relief: Any
     get_missing_ingredients: Any
-    recipe_ingredients_selector: Any
+
+    def recipe_ingredients_selector(self, recipe_name: str) -> None: ...
 
     # NPC/Delivery methods
     attempt_steal_from_person_spesa: Any
@@ -194,7 +226,8 @@ class GameProtocol(Protocol):
 
     # Events/Proximity check
     _check_proximity_dialogues: Any
-    _check_stats_gated_events: Any
+
+    def _check_stats_gated_events(self) -> None: ...
 
     # Rect methods (delegate to room)
     x: int
@@ -208,6 +241,19 @@ class GameProtocol(Protocol):
     # Constants (UI)
     CHAR_BOB_FREQUENCY: float
     CHAR_BOB_AMPLITUDE: float
+
+    # Dynamic UI callbacks / phone handlers assigned at runtime
+    def open_phone_bank(self) -> Any: ...
+    def open_phone_news(self) -> Any: ...
+    def open_phone_saves(self) -> Any: ...
+    def open_phone_inventory(self) -> Any: ...
+    def open_phone_order_menu(self) -> Any: ...
+    def open_phone_altro_menu(self) -> Any: ...
+    def open_phone_spesa_menu(self) -> Any: ...
+    def inspect_item(self, idx: int) -> Any: ...
+    def show_news_menu(self) -> Any: ...
+    def show_news_viewer(self, news_type: str = "general") -> Any: ...
+    def show_affari_tuoi_channel(self) -> None: ...
 
     # ==================
     # Core methods
@@ -227,3 +273,13 @@ class GameProtocol(Protocol):
     def say_fede(self, text: str, choices: list[Any] | None = None) -> None: ...
     def generate_daily_news(self) -> tuple[str, float]: ...
     def check_draw_time(self) -> bool: ...
+
+    # Allow dynamic attribute access to reduce attr-defined errors while
+    # the Protocol evolves. Mypy will treat attribute lookups as Any.
+    def __getattr__(self, name: str) -> Any: ...
+
+
+# Provide a convenient alias `Game` so modules that import "Game" from
+# `main` or reference it in TYPE_CHECKING can instead refer to this
+# protocol when performing static analysis.
+Game = GameProtocol

@@ -13,7 +13,7 @@ def update_lottery(
     time: TimeState,
     fede: Federica,
     bank: BankState,
-    queue_popup_func: Callable,
+    queue_popup_func: Callable[[str, list[str]], None],
 ) -> None:
     """Controlla se è tempo di fare l'estrazione della lotteria"""
     if not lottery.has_ticket:

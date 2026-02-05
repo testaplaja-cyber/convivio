@@ -1,6 +1,8 @@
 """Gestione menu lotteria"""
 
+from collections.abc import Callable
 import random
+from typing import Any
 
 from config import DAYS, LOTTERY_TICKET_COST
 from core.resource_manager import ResourceManager
@@ -10,7 +12,7 @@ from models import Choice, LotteryState, TimeState
 _rm = ResourceManager("assets")
 
 
-def _load_ui_image(path: str, scale: float | None = None):
+def _load_ui_image(path: str, scale: float | None = None) -> Any:
     try:
         return _rm.load_image(path, scale)
     except Exception as e:
@@ -21,7 +23,7 @@ def _load_ui_image(path: str, scale: float | None = None):
         return None
 
 
-def open_phone_lottery_menu(lottery: LotteryState, say_func):
+def open_phone_lottery_menu(lottery: LotteryState, say_func: Callable[..., None]) -> None:
     """Menu principale lotteria"""
     lines = ["Estrazione lotteria\n"]
 
@@ -53,7 +55,7 @@ def open_phone_lottery_menu(lottery: LotteryState, say_func):
     say_func("Lotteria", lines, choices)
 
 
-def lottery_buy_menu(lottery: LotteryState, say_func):
+def lottery_buy_menu(lottery: LotteryState, say_func: Callable[..., None]) -> None:
     """Menu per selezionare i 6 numeri con una UI migliore"""
     lines = ["Scegli 6 numeri da 1 a 90\n"]
 
@@ -99,7 +101,7 @@ def lottery_buy_menu(lottery: LotteryState, say_func):
     say_func("Lotteria - Numeri", lines, choices)
 
 
-def lottery_select_number(lottery: LotteryState, num: int, say_func):
+def lottery_select_number(lottery: LotteryState, num: int, say_func: Callable[..., None]) -> None:
     """Seleziona un numero per la lotteria"""
     if num in lottery.numbers:
         lottery.numbers.remove(num)
@@ -109,7 +111,7 @@ def lottery_select_number(lottery: LotteryState, num: int, say_func):
     lottery_buy_menu(lottery, say_func)
 
 
-def lottery_random(lottery: LotteryState, fede, say_func):
+def lottery_random(lottery: LotteryState, fede: Any, say_func: Callable[..., None]) -> None:
     """Genera 6 numeri casuali"""
     lottery.numbers = sorted(random.sample(range(1, 91), 6))
     msg = random.choice(
@@ -124,14 +126,14 @@ def lottery_random(lottery: LotteryState, fede, say_func):
     lottery_buy_menu(lottery, say_func)
 
 
-def lottery_clear(lottery: LotteryState, fede, say_func):
+def lottery_clear(lottery: LotteryState, fede: Any, say_func: Callable[..., None]) -> None:
     """Cancella la selezione"""
     lottery.numbers = []
     say_func("Lotteria", [fede.voice("Reset. Ricomincio.")], [Choice("Continua", "CLOSE")])
     lottery_buy_menu(lottery, say_func)
 
 
-def lottery_undo(lottery: LotteryState, fede, say_func):
+def lottery_undo(lottery: LotteryState, fede: Any, say_func: Callable[..., None]) -> None:
     """Cancella l'ultimo numero"""
     if lottery.numbers:
         removed = lottery.numbers.pop()
@@ -145,7 +147,7 @@ def lottery_undo(lottery: LotteryState, fede, say_func):
         say_func("Lotteria", [fede.voice("Non c'è niente da togliere")])
 
 
-def lottery_input_number(lottery: LotteryState, say_func):
+def lottery_input_number(lottery: LotteryState, say_func: Callable[..., None]) -> None:
     """Apre un menu per selezionare un numero da aggiungere (1-90)"""
     lines = [
         "Inserisci un numero (1-90):\n",
@@ -165,7 +167,7 @@ def lottery_input_number(lottery: LotteryState, say_func):
     say_func("Lotteria - Aggiungi numero", lines, choices)
 
 
-def lottery_input_number_page2(lottery: LotteryState, say_func):
+def lottery_input_number_page2(lottery: LotteryState, say_func: Callable[..., None]) -> None:
     """Pagina 2 (31-60)"""
     lines = [
         "Inserisci un numero (31-60):\n",
@@ -183,7 +185,7 @@ def lottery_input_number_page2(lottery: LotteryState, say_func):
     say_func("Lotteria - Aggiungi numero (2/3)", lines, choices)
 
 
-def lottery_input_number_page3(lottery: LotteryState, say_func):
+def lottery_input_number_page3(lottery: LotteryState, say_func: Callable[..., None]) -> None:
     """Pagina 3 (61-90)"""
     lines = [
         "Inserisci un numero (61-90):\n",
@@ -200,7 +202,9 @@ def lottery_input_number_page3(lottery: LotteryState, say_func):
     say_func("Lotteria - Aggiungi numero (3/3)", lines, choices)
 
 
-def lottery_confirm(lottery: LotteryState, fede, bank, say_func):
+def lottery_confirm(
+    lottery: LotteryState, fede: Any, bank: Any, say_func: Callable[..., None]
+) -> None:
     """Conferma l'acquisto del biglietto"""
     if len(lottery.numbers) != 6:
         say_func("Lotteria", [fede.voice("Devi selezionare 6 numeri!")])
@@ -232,7 +236,9 @@ def lottery_confirm(lottery: LotteryState, fede, bank, say_func):
     )
 
 
-def open_lottery_stats(lottery: LotteryState, time: TimeState, say_func):
+def open_lottery_stats(
+    lottery: LotteryState, time: TimeState, say_func: Callable[..., None]
+) -> None:
     """Menu statistiche della lotteria"""
     lines = ["Statistiche lotteria\n"]
 
@@ -243,7 +249,12 @@ def open_lottery_stats(lottery: LotteryState, time: TimeState, say_func):
 
     # Ultimi risultati
     lines.append("Ultimi risultati:")
-    for _i, (day, matches, winnings, _player_nums) in enumerate(lottery.winning_history[-5:], 1):
+    for _i, entry in enumerate(lottery.winning_history[-5:], 1):
+        if len(entry) == 4:
+            day, matches, winnings, _player_nums = entry
+        else:
+            day, matches, winnings = entry
+            _player_nums = []
         day_name = DAYS[day % 7]
         if matches == 0:
             lines.append(f"  {day_name}: niente")

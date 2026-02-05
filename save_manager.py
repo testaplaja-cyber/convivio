@@ -248,12 +248,14 @@ class SaveManager:
                 )
 
             log_load(str(self.save_path), True, version)
-            return save_data
+            result_data: dict[str, Any] = save_data
+            return result_data
 
         except json.JSONDecodeError as e:
             logger.exception("Save file JSON decode error: %s", e, exc_info=True)
             log_error("SaveManager", f"Save file corrupted (JSON error): {e}")
-            return self._recover_from_corruption()
+            recovered: dict[str, Any] | None = self._recover_from_corruption()
+            return recovered
         except Exception as e:
             logger.exception("Load failed: %s", e, exc_info=True)
             log_error("SaveManager", f"Load failed: {e}")
@@ -274,7 +276,8 @@ class SaveManager:
             return False
 
         computed_checksum = self._compute_checksum(data)
-        return stored_checksum == computed_checksum
+        result: bool = stored_checksum == computed_checksum
+        return result
 
     def _recover_from_corruption(self) -> dict[str, Any] | None:
         """Attempt to recover from corrupted save by loading backup.
@@ -294,7 +297,7 @@ class SaveManager:
         for backup_path in backups:
             try:
                 with open(backup_path, encoding="utf-8") as f:
-                    backup_data = json.load(f)
+                    backup_data: dict[str, Any] = json.load(f)
 
                 if self._validate_checksum(backup_data):
                     log_info("SaveManager", f"Recovered from backup: {backup_path.name}")
