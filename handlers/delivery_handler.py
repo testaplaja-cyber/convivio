@@ -51,9 +51,9 @@ class DeliveryHandler:
             if not found:
                 self.game.say_fede("Non trovo quell'opzione")
                 return
-            food, nutrition_default, hot_default = found
+            food, nutrition_default, raw_hot = found
             base_price = float(PRICE_MAP.get(food, 10.0))
-            hot_default = bool(hot_default)
+            hot_default = bool(raw_hot)
 
         # Calcola costo totale (prezzo + commissione consegna)
         delivery_fee = round(random.uniform(DELIVERY_FEE_MIN, DELIVERY_FEE_MAX), 2)

@@ -15,10 +15,10 @@ import sys
 def bootstrap_pygame() -> None:
     """Initialize pygame and suppress warnings if running headless (CI/tests)."""
     try:
-        import pygame
-
         # Set dummy video/audio drivers if needed (for CI/headless environments)
         import os
+
+        import pygame
 
         if os.environ.get("SDL_VIDEODRIVER") == "dummy":
             pygame.display.init()

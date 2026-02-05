@@ -1,4 +1,3 @@
-
 import pytest
 
 from core.resource_manager import ResourceManager

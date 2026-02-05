@@ -123,5 +123,5 @@ __all__ = [
     "WC_COL",
     "WEATHER_CHANGE_MAX_GAME_MIN",
     "WEATHER_CHANGE_MIN_GAME_MIN",
-    "WINDOW_COL"
+    "WINDOW_COL",
 ]

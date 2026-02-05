@@ -1,5 +1,6 @@
-from typing import Any
 import sys
+from typing import Any
+
 import pygame
 
 
@@ -121,7 +122,9 @@ def process_input(game: Any) -> None:
                     elif e.key in (pygame.K_RETURN, pygame.K_e):
                         ch = game.dialogue.choices[game.dialogue.sel]
                         if ch.disabled:
-                            game.queue_popup("Federica", [game.fede.voice(ch.reason or "Non posso.")])
+                            game.queue_popup(
+                                "Federica", [game.fede.voice(ch.reason or "Non posso.")]
+                            )
                         else:
                             game._resolve_action(ch.action, ch.data)
                 continue

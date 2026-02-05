@@ -15,9 +15,16 @@ if TYPE_CHECKING:
     from models.character import Federica
     from models.food import FridgeState, PantryState, RareState, WeatherState, WindowState
     from models.game_events import DeliveryState
-    from models.game_state import BankState, LotteryState, NewsState, Progression, RentState, TimeState
+    from models.game_state import (
+        BankState,
+        LotteryState,
+        NewsState,
+        Progression,
+        RentState,
+        TimeState,
+    )
     from models.meta import Character
-    from models.npc_health import NPCHealth
+
     # ... altri import per type checking
 
 
@@ -40,7 +47,7 @@ class GameProtocol(Protocol):
     clock: "pygame.time.Clock"
     screen: "pygame.Surface"
     window: "WindowState"
-    
+
     # Display/UI sizes
     W: int
     H: int
@@ -85,7 +92,7 @@ class GameProtocol(Protocol):
     news_handler: Any
     lottery_handler: Any
     affari_tuoi_system: Any
-    
+
     # Core infrastructure
     systems_registry: "SystemsRegistry"
     intent_router: "IntentRouter"
@@ -120,13 +127,13 @@ class GameProtocol(Protocol):
     cooking: Any
     learned_recipes: set[str]
     active_diseases: dict[int, list[Any]]
-    
+
     # Spesa/delivery state
     spesa_cart: dict[str, int]
     spesa_last_sel: int
     person_spesa: dict[str, Any]
     pending_deliveries: list["DeliveryState"]
-    
+
     # Lottery state
     lottery_input_buffer: str
     lottery_input_mode: bool
@@ -136,34 +143,34 @@ class GameProtocol(Protocol):
     dieci_current_selection: int
     dieci_numbers: list[int]
     dieci_pending_stake: int
-    
+
     # TV/streaming state
     tv_cooking_show_today_shown: bool
     streamplus_active: bool
     ludopatici_last_day: int
-    
+
     # Tooltip state
     tooltip_object_id: int | None
     tooltip_alpha: int
-    
+
     # Recipe/cooking state
     _recipe_selector_state: dict[str, Any] | None
     _temp_cooked_item: Any
-    
+
     # Pause state
     pause_sel: int
-    
+
     # NPC dialogue state
     active_npc_dialogue: dict[str, Any] | None
-    
+
     # Menu offset tracking
     dieci_input_buffer_offset: int
     lottery_input_buffer_offset: int
-    
+
     # Misc attributes
     _mods: Any
     events: list[Any]
-    
+
     # Cooking system methods/attributes (stub duck-typing)
     can_cook_recipe: Any
     can_cook_with_inventory: Any
@@ -180,21 +187,21 @@ class GameProtocol(Protocol):
     food_relief: Any
     get_missing_ingredients: Any
     recipe_ingredients_selector: Any
-    
+
     # NPC/Delivery methods
     attempt_steal_from_person_spesa: Any
     organize_spesa_minigame: Any
-    
+
     # Events/Proximity check
     _check_proximity_dialogues: Any
     _check_stats_gated_events: Any
-    
+
     # Rect methods (delegate to room)
     x: int
     y: int
     w: int
     h: int
-    
+
     # Voice method
     voice: Any
 
@@ -205,11 +212,11 @@ class GameProtocol(Protocol):
     # ==================
     # Core methods
     # ==================
-    def _animate_idle(self, dt: float) -> None:
-        ...
+    def _animate_idle(self, dt: float) -> None: ...
 
-    def queue_popup(self, title: str, lines: list[str], choices: list[Any] | None = None) -> None:
-        ...
+    def queue_popup(
+        self, title: str, lines: list[str], choices: list[Any] | None = None
+    ) -> None: ...
     def _render(self) -> None: ...
     def _update_animation(self, dt: float) -> None: ...
     def _update_dialogue_fade(self, dt: float) -> None: ...

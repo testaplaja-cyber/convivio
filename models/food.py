@@ -209,7 +209,7 @@ class RareState:
         Returns:
             True if flag exists and is True, False otherwise.
         """
-        return self.flags.get(flag_name, False)
+        return bool(self.flags.get(flag_name, False))
 
     def mark(self, flag_name: str) -> None:
         """Mark a rare event as seen.

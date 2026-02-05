@@ -12,11 +12,11 @@ Usage:
     log_info("Game", "Game started")
     log_error("Systems", f"NPC system failed: {e}")
 """
+
 from typing import TYPE_CHECKING
 
 if TYPE_CHECKING:
     pass
-
 
 
 from datetime import datetime

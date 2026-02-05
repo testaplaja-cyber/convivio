@@ -1,4 +1,3 @@
-
 from typing import TYPE_CHECKING, Any
 
 if TYPE_CHECKING:
@@ -31,7 +30,6 @@ from config import (
     DAILY_MEALS_REQUIRED,
     DAILY_SLEEP_REQUIRED_HOURS,
     DAYS,
-    DIM,
     DOOR_COL,
     EVENT_BASE_PROB_DAY,
     EVENT_BASE_PROB_NIGHT,
@@ -46,7 +44,6 @@ from config import (
     MUTED,
     OBJ_PASS,
     OBJ_SOLID,
-    PANEL,
     ROOM_COL,
     SHOWER_COL,
     TABLE_CLEAN,
@@ -76,22 +73,8 @@ from game.persistence import PersistenceMixin
 # Import handlers
 # Import character models from models package
 from models.character import Item
-from models.game_events import Choice, EventContext, GameEvent
 from models.food import FoodItem
-from systems.social_system import convivenza_from_score
-from ui.dialogue_ui import pump_popups as ui_pump_popups
-from ui.dialogue_ui import queue_popup as ui_queue_popup
-from ui.dialogue_ui import say as ui_say
-from ui.dialogue_ui import say_fede as ui_say_fede
-from ui.dialogue_ui import render_dialogue as ui_render_dialogue
-from ui.dialogue_ui import render_tooltip as ui_render_tooltip
-from ui.pause_ui import render_pause as ui_render_pause
-from ui.social_ui import render_social_menu as ui_render_social_menu
-from ui.ui_helpers import hovered_object as ui_hovered_object
-from ui.ui_helpers import open_context_menu as ui_open_context_menu
-from ui.ui_helpers import update_dialogue_fade as ui_update_dialogue_fade
-from ui.ui_helpers import update_tooltip as ui_update_tooltip
-from ui.context_ui import process_input as ui_process_input
+from models.game_events import Choice, EventContext, GameEvent
 from models.utils import (
     calculate_recipe_nutrition,
     clamp,
@@ -102,7 +85,26 @@ from models.utils import (
     save_state,
     save_to_slot,
 )
+from systems.social_system import convivenza_from_score
+from ui.dialogue_ui import (
+    pump_popups as ui_pump_popups,
+    queue_popup as ui_queue_popup,
+    render_dialogue as ui_render_dialogue,
+    render_tooltip as ui_render_tooltip,
+    say as ui_say,
+    say_fede as ui_say_fede,
+)
+from ui.pause_ui import render_pause as ui_render_pause
+from ui.social_ui import render_social_menu as ui_render_social_menu
+from ui.ui_helpers import (
+    hovered_object as ui_hovered_object,
+    open_context_menu as ui_open_context_menu,
+    update_dialogue_fade as ui_update_dialogue_fade,
+    update_tooltip as ui_update_tooltip,
+)
 from utils import weighted_choice
+
+
 class Game(MenuAndSystemDelegatesMixin, AnimationMixin, PersistenceMixin, GameEngine):
     """Game class: wrapper around GameEngine with all game methods."""
 

@@ -84,10 +84,10 @@ class DeliverySystem:
             found = next((x for x in DELIVERY_MENU if x[0] == selection), None)
             if not found:
                 self.game.say_fede("Non trovo quell'opzione")
-                return
-            food, nutrition_default, hot_default = found
+                return False
+            food, nutrition_default, raw_hot = found
             base_price = float(PRICE_MAP.get(food, 10.0))
-            hot_default = bool(hot_default)
+            hot_default = bool(raw_hot)
 
         # Calcola costo totale (prezzo + commissione consegna)
         delivery_fee = round(random.uniform(DELIVERY_FEE_MIN, DELIVERY_FEE_MAX), 2)

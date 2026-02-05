@@ -6,7 +6,7 @@ import random
 from typing import TYPE_CHECKING, Any
 
 if TYPE_CHECKING:
-    from game_protocol import GameProtocol
+    pass
 
 import pygame
 

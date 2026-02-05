@@ -1,4 +1,5 @@
-from typing import Any, Iterable, List
+from collections.abc import Iterable
+from typing import Any
 
 import pygame
 
@@ -6,20 +7,20 @@ from config import DIM, MUTED, PANEL, TEXT
 from models.game_events import Choice
 
 
-def say(game: Any, title: str, lines: List[str], choices: List[Choice] | None = None) -> None:
+def say(game: Any, title: str, lines: list[str], choices: list[Choice] | None = None) -> None:
     """Display a dialogue window using the game's dialogue component."""
     if choices is None:
         choices = [Choice("Chiudi", "CLOSE")]
     game.dialogue.show(title, lines, choices)
 
 
-def say_fede(game: Any, raw: str, choices: List[Choice] | None = None) -> None:
+def say_fede(game: Any, raw: str, choices: list[Choice] | None = None) -> None:
     """Federica speaks via dialogue UI."""
     say(game, "Federica", [game.fede.voice(raw)], choices)
 
 
 def queue_popup(
-    game: Any, title: str, lines: Iterable[str], choices: List[Choice] | None = None
+    game: Any, title: str, lines: Iterable[str], choices: list[Choice] | None = None
 ) -> None:
     """Queue a popup dialogue to be rendered once dialogue is idle."""
     if choices is None:

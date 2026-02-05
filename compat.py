@@ -25,7 +25,6 @@ Deprecation plan:
 # Constants mapping
 from typing import cast
 
-
 NAMING_GUIDE: dict[str, object] = {
     "IT -> EN": {
         "fede": "protagonist",

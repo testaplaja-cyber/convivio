@@ -12,7 +12,6 @@ from models import Intent
 if TYPE_CHECKING:
     from handlers.lottery_handler import LotteryHandler
     from handlers.news_handler import NewsHandler
-    from main import Game as GameType
 
 
 class EventsSystem:

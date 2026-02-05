@@ -1,4 +1,4 @@
-from models.utils import clamp, fmt_time, calculate_recipe_nutrition
+from models.utils import calculate_recipe_nutrition, clamp, fmt_time
 
 
 def test_clamp():

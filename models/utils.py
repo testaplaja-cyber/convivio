@@ -4,7 +4,7 @@ import json
 import logging
 import os
 import random
-from typing import Any
+from typing import Any, cast
 
 logger = logging.getLogger(__name__)
 
@@ -95,7 +95,7 @@ def load_save() -> dict[str, Any]:
         return {"rare": {}, "window": {}, "weather": {}, "fridge": {}, "pantry": {}}
     try:
         with open(SAVE_PATH, encoding="utf-8") as f:
-            return json.load(f)
+            return cast(dict[str, Any], json.load(f))
     except Exception as e:
         logger.debug("load_save failed: %s", e, exc_info=True)
         return {"rare": {}, "window": {}, "weather": {}, "fridge": {}, "pantry": {}}
@@ -140,7 +140,7 @@ def load_from_slot(slot: int) -> dict[str, Any] | None:
         if not os.path.exists(path):
             return None
         with open(path, encoding="utf-8") as f:
-            return json.load(f)
+            return cast(dict[str, Any], json.load(f))
     except Exception as e:
         logger.debug("load_from_slot failed for slot %s: %s", slot, e, exc_info=True)
         return None
@@ -151,4 +151,4 @@ def get_save_slot_info(slot: int) -> str | None:
     data = load_from_slot(slot)
     if not data:
         return None
-    return data.get("slot_info", "Salvato")
+    return cast(str | None, data.get("slot_info", "Salvato"))

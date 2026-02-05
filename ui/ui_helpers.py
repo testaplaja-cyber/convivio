@@ -1,6 +1,7 @@
-from typing import Any, Iterable
+from typing import Any
 
 import pygame
+
 from models.character import Item
 from models.game_events import Choice
 
