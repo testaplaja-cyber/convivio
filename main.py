@@ -4524,7 +4524,7 @@ class Game(MenuAndSystemDelegatesMixin, AnimationMixin, PersistenceMixin, GameEn
             # Griglia livelli (2 colonne, 5 righe)
             level_y = 170
             for i in range(10):
-                level_data = cast("Level", LEVELS[i])
+                level_data = LEVELS[i]
                 level_num = level_data.level_num
                 is_selected = i == selected
 
