@@ -1,10 +1,11 @@
-from collections.abc import Callable
 import logging
 import math
 import random
 import sys
+from collections.abc import Callable
 from typing import TYPE_CHECKING, Any, Optional, Protocol, cast
 
+import logger as logcfg
 from config import (
     BG,
     DAILY_MEALS_REQUIRED,
@@ -47,7 +48,6 @@ from data_food import (
 from game.animation import AnimationMixin
 from game.mixins import MenuAndSystemDelegatesMixin
 from game.persistence import PersistenceMixin
-import logger as logcfg
 from main_types import (
     ActiveNPCDialogue,
     HoveredResult,
@@ -70,22 +70,18 @@ from models.utils import (
     save_to_slot,
 )
 from systems.social_system import convivenza_from_score
-from ui.dialogue_ui import (
-    pump_popups as ui_pump_popups,
-    queue_popup as ui_queue_popup,
-    render_dialogue as ui_render_dialogue,
-    render_tooltip as ui_render_tooltip,
-    say as ui_say,
-    say_fede as ui_say_fede,
-)
+from ui.dialogue_ui import pump_popups as ui_pump_popups
+from ui.dialogue_ui import queue_popup as ui_queue_popup
+from ui.dialogue_ui import render_dialogue as ui_render_dialogue
+from ui.dialogue_ui import render_tooltip as ui_render_tooltip
+from ui.dialogue_ui import say as ui_say
+from ui.dialogue_ui import say_fede as ui_say_fede
 from ui.pause_ui import render_pause as ui_render_pause
 from ui.social_ui import render_social_menu as ui_render_social_menu
-from ui.ui_helpers import (
-    hovered_object as ui_hovered_object,
-    open_context_menu as ui_open_context_menu,
-    update_dialogue_fade as ui_update_dialogue_fade,
-    update_tooltip as ui_update_tooltip,
-)
+from ui.ui_helpers import hovered_object as ui_hovered_object
+from ui.ui_helpers import open_context_menu as ui_open_context_menu
+from ui.ui_helpers import update_dialogue_fade as ui_update_dialogue_fade
+from ui.ui_helpers import update_tooltip as ui_update_tooltip
 from utils import weighted_choice
 
 if TYPE_CHECKING:
@@ -97,7 +93,9 @@ if TYPE_CHECKING:
     from models.character import Federica
     from models.food import FridgeState, PantryState
     from models.game_events import DeliveryState, Dialogue
-    from models.game_state import BankState, LotteryState, TimedEffect as _TimedEffect, TimeState
+    from models.game_state import BankState, LotteryState
+    from models.game_state import TimedEffect as _TimedEffect
+    from models.game_state import TimeState
     from models.intents import Intent
     from models.meta import Character, Level
     from systems.dialogue_system import DialogueSystem

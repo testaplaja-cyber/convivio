@@ -12,7 +12,7 @@ target-version = "py311"
 fix = true
 
 [tool.ruff.lint]
-select = ["E", "F", "W", "B", "I", "UP", "N"]
+select = ["E", "F", "W", "B", "UP", "N"]
 ignore = ["E501", "E402", "N806"]  # Ignora line-too-long, module-import, uppercase-variable
 
 [tool.ruff.format]
