@@ -30,7 +30,7 @@ from models.game_state import (
     TimedEffect,
     TimeState,
 )
-from models.intents import Intent, IntentType
+from models.intents import Intent, IntentType, action_aliases, intent_aliases
 
 # Meta (level/character progression) models
 from models.meta import LEVELS, Character, Level
@@ -55,6 +55,8 @@ __all__ = [
     # Intent pattern
     "Intent",
     "IntentType",
+    "action_aliases",
+    "intent_aliases",
     # Character
     "MILANO",
     "Spirit",

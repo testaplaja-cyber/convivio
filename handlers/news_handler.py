@@ -96,6 +96,23 @@ class NewsHandler:
             current_news = [n for n in current_news if n.news_type == "general"]
 
         if not current_news:
+            # Fallback: se in questa fascia oraria manca la categoria richiesta,
+            # mostra comunque una notizia dello stesso giorno per evitare un vicolo cieco.
+            current_news = [
+                n
+                for n in self.game.news_system.daily_news
+                if n.news_type == ("sports" if news_type == "sports" else "general")
+            ]
+
+        if not current_news:
+            # Ultimo fallback: cerca nel catalogo globale una notizia del tipo richiesto.
+            current_news = [
+                n
+                for n in self.game.news_system.all_news
+                if n.news_type == ("sports" if news_type == "sports" else "general")
+            ]
+
+        if not current_news:
             self.game.say(
                 "Notizie",
                 [

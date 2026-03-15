@@ -27,7 +27,10 @@ if not ns_states:
 
 npc = ns_states[0]
 npc.current_action = "order_spesa"
-intents = g.npc_system.update(cast(Any, g), 0.1)
+if ns:
+    intents = ns.update(cast(Any, g), 0.1)
+else:
+    intents = []
 print("npc intents:", intents)
 
 pending = getattr(g, "pending_deliveries", [])
@@ -51,7 +54,8 @@ if pending:
 
     # Inspect NPC needs changes
     try:
-        npc_state = next((n for n in g.npc_system.npc_states if n.character.name == d.owner), None)
+        if ns:
+            npc_state = next((n for n in ns.npc_states if n.character.name == d.owner), None)
         if npc_state:
             print(
                 "npc meals_today",

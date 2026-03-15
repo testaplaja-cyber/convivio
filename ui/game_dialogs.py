@@ -40,21 +40,20 @@ class GameDialogManager:
     # - Recipe and inventory UI methods
 
     def open_inventory_menu(self) -> None:
-        """Open inventory display menu. [TODO: Extract from Game.open_inventory_menu]"""
-        pass
+        """Open inventory display menu."""
+        self.game.menu_handler.open_inventory_menu()
 
     def open_lottery_stats(self) -> None:
-        """Open lottery statistics view. [TODO: Extract from Game.open_lottery_stats]"""
-        pass
+        """Open lottery statistics view."""
+        self.game.lottery_handler.open_lottery_stats()
 
     def show_recipes_menu(self) -> None:
-        """Display recipes menu. [TODO: Extract from Game.show_recipes_menu]"""
-        pass
+        """Display recipes menu."""
+        self.game.menu_handler.show_recipes_menu()
 
     def show_tv_lotto_channel(self) -> None:
-        """Display lottery draw broadcast. [TODO: Extract from Game.show_tv_lotto_channel]"""
-        pass
+        """Display lottery draw broadcast."""
+        self.game.lottery_handler.show_tv_lotto_channel()
 
-    # NOTE: Full implementation deferred - this is a placeholder
-    # for the refactoring roadmap. These ~26 UI methods should be
-    # systematically moved from Game class here.
+    # NOTE: additional UI methods can be moved here progressively,
+    # keeping these delegates as the safe compatibility bridge.

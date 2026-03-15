@@ -60,12 +60,19 @@ class PhoneController:
         """
         intents: list[Intent] = []
 
-        # For now: collect input, delegate to Game UI methods
-        # These will be wrapped gradually to emit Intent instead
+        for event in input_events:
+            if event.type != pygame.KEYDOWN:
+                continue
 
-        # TODO: Convert each menu handler to intent-based
-        # Current flow: input → Game method → self.say() → user chooses
-        # Target flow: input → Intent generated → Game applies Intent
+            if event.key == pygame.K_p:
+                intent = self.toggle_phone()
+                if intent:
+                    intents.append(intent)
+
+            if event.key == pygame.K_ESCAPE and self.state.is_open:
+                intent = self.toggle_phone()
+                if intent:
+                    intents.append(intent)
 
         return intents
 
@@ -78,9 +85,23 @@ class PhoneController:
             surface: Pygame surface to render to
             current_game_state: Current GameState (for read-only data)
         """
-        # TODO: Implement phone UI rendering
-        # For now, Game handles it
-        pass
+        if hasattr(self.game, "menu_handler") and hasattr(
+            self.game.menu_handler, "render_phone_ui"
+        ):
+            self.game.menu_handler.render_phone_ui(surface, current_game_state)
+            return
+
+        if not self.state.is_open:
+            return
+
+        overlay = pygame.Surface((surface.get_width(), surface.get_height()), pygame.SRCALPHA)
+        overlay.fill((0, 0, 0, 140))
+        surface.blit(overlay, (0, 0))
+
+        font = getattr(self.game, "font", None)
+        if font:
+            title = font.render("Phone", True, (255, 255, 255))
+            surface.blit(title, (20, 20))
 
     # ========================================================
     # DELEGATION METHODS (transition to Intent)
@@ -98,10 +119,14 @@ class PhoneController:
         if hasattr(self.game, "open_phone_order_menu"):
             self.game.open_phone_order_menu()
 
-    def open_otro_menu(self) -> None:
-        """Open 'Otro' (special items) menu."""
+    def open_altro_menu(self) -> None:
+        """Open 'Altro' (special items) menu."""
         if hasattr(self.game, "open_phone_altro_menu"):
             self.game.open_phone_altro_menu()
+
+    def open_otro_menu(self) -> None:
+        """Backward-compatible alias for open_altro_menu."""
+        self.open_altro_menu()
 
     def open_spesa_menu(self) -> None:
         """Open grocery delivery menu."""

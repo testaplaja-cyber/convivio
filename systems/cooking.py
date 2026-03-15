@@ -664,7 +664,7 @@ class CookingSystem:
         """
         # Design change: no auto-discovery from mixing ingredients
         # Recipes must be learned from TV cooking show or other explicit sources
-        pass
+        return None
 
     def organize_spesa_minigame(self) -> None:
         """Mini-game: organize grocery delivery items into storage."""

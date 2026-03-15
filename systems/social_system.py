@@ -71,7 +71,7 @@ class SocialEdge:
     def update_convivenza(self) -> None:
         """Update convivenza level based on affinity."""
         # Convivenza is now a computed property, no need to store it
-        pass
+        return None
 
     @property
     def convivenza(self) -> ConvivenzaLevel:

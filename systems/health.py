@@ -135,6 +135,27 @@ class HealthSystem:
 
         return "Unknown"
 
+    def _get_person_milano_stats(self, person_id: int) -> list[float]:
+        """Return Milano stats for a person as a list of floats.
+
+        Milano stats are expected to be numeric values in a dict.
+        """
+        if person_id == 0 and hasattr(self.game, "fede") and hasattr(self.game.fede, "milano"):
+            stats = self.game.fede.milano
+            if isinstance(stats, dict):
+                return [float(value) for value in stats.values() if isinstance(value, (int, float))]
+
+        if hasattr(self.game, "roommates") and self.game.roommates:
+            roommate_idx = person_id - 1
+            if 0 <= roommate_idx < len(self.game.roommates):
+                milano = getattr(self.game.roommates[roommate_idx], "milano", None)
+                if isinstance(milano, dict):
+                    return [
+                        float(value) for value in milano.values() if isinstance(value, (int, float))
+                    ]
+
+        return []
+
     def queue_contagion_notification(
         self, infector_id: int, exposed_id: int, disease_name: str
     ) -> None:
@@ -506,10 +527,12 @@ class HealthSystem:
         # Shared bedroom (+20%) - depends on proximity, skip for now
         # In future: check if exposed_id shares bedroom with infector_id
 
-        # Roommate health modifier (±10%)
-        # Check exposed person's Milano stats (higher stats = better immunity)
-        # For now: assume neutral (±0%)
-        # TODO: Implement trait-based health modifier in FASE 13C
+        # Roommate health modifier (±10%) using Milano stats
+        milano_stats = self._get_person_milano_stats(exposed_id)
+        if milano_stats:
+            avg_stat = sum(milano_stats) / len(milano_stats)
+            stat_modifier = (avg_stat - 1.0) * 0.05
+            modifier += max(-0.10, min(0.10, stat_modifier))
 
         # Cleaning modifier (-5% per week)
         # For now: assume last cleaning was recent (-5%)

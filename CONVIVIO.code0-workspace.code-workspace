@@ -1,0 +1,22 @@
+{
+	"folders": [
+		{
+			"path": "."
+		}
+	],
+	"settings": {
+		"python.languageServer": "Pylance",
+		"ruff.enable": true,
+		"ruff.lint.enable": true,
+		"ruff.lint.run": "onSave",
+		"ruff.organizeImports": true,
+		"autoDocstring.docstringFormat": "google",
+		"autoDocstring.startOnNewLine": false,
+		"autoDocstring.includeExtendedSummary": true,
+		"autoDocstring.includeName": true,
+		"autoDocstring.guessTypes": true,
+		"chat.tools.terminal.autoApprove": {
+			"py": true
+		}
+	}
+}

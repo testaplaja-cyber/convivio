@@ -11,12 +11,9 @@ if TYPE_CHECKING:
     from models.character import Federica
     from models.food import FridgeState, PantryState
     from models.game_events import DeliveryState, Dialogue
-    from models.game_state import BankState, LotteryState
-    from models.game_state import TimedEffect as _TimedEffect
-    from models.game_state import TimeState
+    from models.game_state import BankState, LotteryState, TimedEffect as _TimedEffect, TimeState
     from models.intents import Intent
     from models.meta import Character, Level
-    from systems.cooking import CookingSystem
     from systems.dialogue_system import DialogueSystem
     from systems.news import NewsSystem
     from systems.npc import NPCSystem
@@ -120,6 +117,7 @@ from game.persistence import PersistenceMixin
 from models.character import Item
 from models.food import FoodItem
 from models.game_events import Choice, EventContext, GameEvent
+from models.intents import action_aliases
 from models.utils import (
     clamp,
     fmt_time,
@@ -130,18 +128,22 @@ from models.utils import (
     save_to_slot,
 )
 from systems.social_system import convivenza_from_score
-from ui.dialogue_ui import pump_popups as ui_pump_popups
-from ui.dialogue_ui import queue_popup as ui_queue_popup
-from ui.dialogue_ui import render_dialogue as ui_render_dialogue
-from ui.dialogue_ui import render_tooltip as ui_render_tooltip
-from ui.dialogue_ui import say as ui_say
-from ui.dialogue_ui import say_fede as ui_say_fede
+from ui.dialogue_ui import (
+    pump_popups as ui_pump_popups,
+    queue_popup as ui_queue_popup,
+    render_dialogue as ui_render_dialogue,
+    render_tooltip as ui_render_tooltip,
+    say as ui_say,
+    say_fede as ui_say_fede,
+)
 from ui.pause_ui import render_pause as ui_render_pause
 from ui.social_ui import render_social_menu as ui_render_social_menu
-from ui.ui_helpers import hovered_object as ui_hovered_object
-from ui.ui_helpers import open_context_menu as ui_open_context_menu
-from ui.ui_helpers import update_dialogue_fade as ui_update_dialogue_fade
-from ui.ui_helpers import update_tooltip as ui_update_tooltip
+from ui.ui_helpers import (
+    hovered_object as ui_hovered_object,
+    open_context_menu as ui_open_context_menu,
+    update_dialogue_fade as ui_update_dialogue_fade,
+    update_tooltip as ui_update_tooltip,
+)
 from utils import weighted_choice
 
 
@@ -174,6 +176,16 @@ class HoveredWorldItem(TypedDict):
 
 
 HoveredResult = NearbyObjectCandidate | HoveredWorldItem
+
+
+def _parse_int_payload(value: object | None) -> int | None:
+    """Best-effort conversion for action payloads carrying numeric values."""
+    if value is None:
+        return None
+    try:
+        return int(str(value))
+    except (TypeError, ValueError):
+        return None
 
 
 class ItemPayload(TypedDict):
@@ -252,17 +264,54 @@ class Game(MenuAndSystemDelegatesMixin, AnimationMixin, PersistenceMixin, GameEn
 
     # Tooltip tracking
     tooltip_object_id: str | None = None
+    tooltip_alpha: float = 0.0
 
     # Mypy helpers: declare commonly used attributes to satisfy attribute checks
-    news_system: "NewsSystem"
-    audio_manager: "AudioManager"
-    speed: int
+    news_system: Optional["NewsSystem"]
+    audio_manager: Optional["AudioManager"]
+    speed: int = 4
     social_menu: "SocialMenuProtocol"
     active_npc_dialogue: ActiveNPCDialogue | None = None
     ludopatici_last_day: int | None = None
 
     def _check_stats_gated_events(self) -> None: ...
-    def _check_proximity_dialogues(self) -> None: ...
+
+    def _check_proximity_dialogues(self) -> None:
+        """Check for NPCs wanting to talk and close to player."""
+        if not self.npc_system or not self.fede.body:
+            return
+
+        # Proximity threshold in pixels
+        PROXIMITY_THRESHOLD = 80
+
+        for npc in self.npc_system.npc_states:
+            if not npc.want_to_talk:
+                continue
+
+            # Calculate distance between player and NPC
+            player_x = self.fede.body.centerx
+            player_y = self.fede.body.centery
+            dx = player_x - npc.x
+            dy = player_y - npc.y
+            distance = (dx * dx + dy * dy) ** 0.5
+
+            logger.debug(
+                "[PROXIMITY] %s want_talk=%s dist=%.1f player=(%s,%s) npc=(%.0f,%.0f)",
+                npc.character.name,
+                npc.want_to_talk,
+                distance,
+                player_x,
+                player_y,
+                npc.x,
+                npc.y,
+            )
+
+            if distance < PROXIMITY_THRESHOLD:
+                # NPC is close and wants to talk - trigger dialogue
+                logger.debug("[PROXIMITY] TRIGGER DIALOGUE with %s", npc.character.name)
+                self._open_npc_dialogue(npc.character.name)
+                npc.want_to_talk = False
+                break  # Only one dialogue at a time
 
     # Additional common attributes referenced dynamically
     delivery: "DeliveryState"
@@ -273,12 +322,9 @@ class Game(MenuAndSystemDelegatesMixin, AnimationMixin, PersistenceMixin, GameEn
     real_elapsed: float = 0.0
     bank: "BankState"
     lottery: "LotteryState"
-    npc_system: "NPCSystem"
-    social_system: "SocialSystem"
     current_level: "Level"
     attempt_steal_from_person_spesa: Callable[[str, int], None] | None
     streamplus_active: bool
-    cooking_system: Optional["CookingSystem"]
 
     # Narrowed infrastructure types (conservative)
     systems_registry: "SystemsRegistry"
@@ -289,7 +335,31 @@ class Game(MenuAndSystemDelegatesMixin, AnimationMixin, PersistenceMixin, GameEn
     roommates: list["Character"]
     # Dialogue and UI types (conservative Any -> explicit types where available)
     dialogue: "Dialogue"
-    dialogue_system: "DialogueSystem"
+
+    def __init__(self, selected_level: int = 3) -> None:
+        """Initialize Game with all required attributes guaranteed to exist."""
+        # 1. Call parent init (GameEngine + all mixins)
+        super().__init__(selected_level=selected_level)
+
+        # 2. Cast system attributes to proper Optional types for mypy
+        self.npc_system = cast(Optional["NPCSystem"], getattr(self, "npc_system", None))  # type: ignore[assignment]
+        self.social_system = cast(Optional["SocialSystem"], getattr(self, "social_system", None))  # type: ignore[assignment]
+        self.dialogue_system = cast(
+            Optional["DialogueSystem"], getattr(self, "dialogue_system", None)
+        )  # type: ignore[assignment]
+
+        # 3. Ensure critical attributes exist with safe defaults
+        self.news_system = getattr(self, "news_system", None)
+        self.cooking_system = getattr(self, "cooking_system", None)
+        self.active_npc_dialogue = getattr(self, "active_npc_dialogue", None)
+        self.attempt_steal_from_person_spesa = getattr(
+            self, "attempt_steal_from_person_spesa", None
+        )
+        self.streamplus_active = getattr(self, "streamplus_active", False)
+        self.ludopatici_last_day = getattr(self, "ludopatici_last_day", None)
+        self.speed = getattr(self, "speed", 1)
+        self.tooltip_object_id = getattr(self, "tooltip_object_id", None)
+        self.tooltip_alpha = getattr(self, "tooltip_alpha", 0.0)
 
     def run_with_intents(self, frames: int = 1) -> list["Intent"]:
         """Run a minimal headless loop to collect and apply intents from systems.
@@ -896,15 +966,16 @@ class Game(MenuAndSystemDelegatesMixin, AnimationMixin, PersistenceMixin, GameEn
         body.y = int(clamp(body.y, self.room.y, self.room.bottom - body.h))
 
         # Check collision with NPCs (use same radius as NPC system)
-        player_center_x = body.centerx
-        player_center_y = body.centery
-        for npc in self.npc_system.npc_states:
-            dx_npc = player_center_x - npc.x
-            dy_npc = player_center_y - npc.y
-            dist = (dx_npc * dx_npc + dy_npc * dy_npc) ** 0.5
-            if dist < self.npc_system.COLLISION_RADIUS * 2:
-                body.topleft = old.topleft
-                return
+        if self.npc_system:
+            player_center_x = body.centerx
+            player_center_y = body.centery
+            for npc in self.npc_system.npc_states:
+                dx_npc = player_center_x - npc.x
+                dy_npc = player_center_y - npc.y
+                dist = (dx_npc * dx_npc + dy_npc * dy_npc) ** 0.5
+                if dist < self.npc_system.COLLISION_RADIUS * 2:
+                    body.topleft = old.topleft
+                    return
 
         # Check collision with objects
         for o in self.objects:
@@ -917,13 +988,30 @@ class Game(MenuAndSystemDelegatesMixin, AnimationMixin, PersistenceMixin, GameEn
 
         return cast(Optional["HoveredResult"], ui_hovered_object(self))
 
-    def _nearby_candidates(self, max_dist: int = 200) -> list["NearbyCandidate"]:
+    def _nearby_candidates(self, max_dist: int = 350) -> list["NearbyCandidate"]:
         """Return a list of nearby interactive candidates (objects and world items), sorted by distance."""
         body = self.fede.body
         if body is None:
             return []
         px, py = body.center
         candidates: list[tuple[float, NearbyCandidate]] = []
+
+        # Include NPCs as interactable nearby candidates
+        try:
+            npc_sys = getattr(self, "npc_system", None)
+            if npc_sys:
+                for npc in npc_sys.npc_states:
+                    # approximate npc rect center
+                    rx, ry = int(npc.x), int(npc.y)
+                    dist = math.hypot(px - rx, py - ry)
+                    if dist <= max_dist:
+                        # id uses "npc:<name>" so interact() can handle it
+                        candidates.append(
+                            (dist, {"type": "npc", "id": f"npc:{npc.character.name}", "rect": None})
+                        )
+        except Exception:
+            # don't break nearby detection on npc issues
+            pass
 
         for o in self.objects:
             rx, ry = o["rect"].center
@@ -1213,10 +1301,39 @@ class Game(MenuAndSystemDelegatesMixin, AnimationMixin, PersistenceMixin, GameEn
         return None
 
     def _organize_spesa_minigame(self) -> None:
-        """Delega al cooking system"""
-        if not self.cooking_system:
+        """Avvia il mini-game spesa (con fallback locale se cooking_system manca)."""
+        if self.cooking_system:
+            self.cooking_system.organize_spesa_minigame()
             return None
-        self.cooking_system.organize_spesa_minigame()
+
+        # Fallback robusto: evita che il ritiro spesa si blocchi quando cooking_system non e disponibile.
+        if self.delivery.spesa_current_index == 0:
+            self.queue_popup("Porta", [self.fede.voice("Il rider se ne va.")])
+            self.delivery.picked_up = True
+            self.delivery.active = False
+
+        if self.delivery.spesa_current_index >= len(self.delivery.spesa_items):
+            self.say_fede("Perfetto! Ho organizzato tutto.")
+            return None
+
+        item_name, qty = self.delivery.spesa_items[self.delivery.spesa_current_index]
+        correct_storage = FOOD_STORAGE_LOCATIONS.get(item_name, "fridge")
+
+        lines = [self.fede.voice(f"Dove metto {item_name}?")]
+
+        wrong_count = self.delivery.spesa_wrong_placements.get(item_name, 0)
+        if wrong_count >= 2:
+            if correct_storage == "fridge":
+                lines.append(self.fede.voice("(Questo dovrebbe stare al freddo... )"))
+            else:
+                lines.append(self.fede.voice("(Questo preferisce un luogo fresco e asciutto...)"))
+
+        choices = [
+            Choice("In frigo", "SPESA_STORE_ITEM", (item_name, qty, "fridge")),
+            Choice("In dispensa", "SPESA_STORE_ITEM", (item_name, qty, "pantry")),
+            Choice("Non ora", "CLOSE"),
+        ]
+        self.say("Organizza spesa", lines, choices)
         return None
 
     # -----------------------------
@@ -1340,7 +1457,13 @@ class Game(MenuAndSystemDelegatesMixin, AnimationMixin, PersistenceMixin, GameEn
             return
 
         # Se è una spesa, apri il mini-game di organizzazione
-        if self.delivery.spesa_items:
+        if self.delivery.is_spesa or self.delivery.spesa_items:
+            if not self.delivery.spesa_items:
+                # Delivery spesa marcata ma senza elementi: chiudi in modo sicuro senza restare bloccati.
+                self.delivery.picked_up = True
+                self.delivery.active = False
+                self.say_fede("La spesa è già stata ritirata")
+                return
             self._organize_spesa_minigame()
             return
 
@@ -1356,6 +1479,32 @@ class Game(MenuAndSystemDelegatesMixin, AnimationMixin, PersistenceMixin, GameEn
             ]
             self.say("Porta", lines, choices)
             return
+
+        # Delivery normale: presenta subito la scelta di ritiro.
+        correct_storage = FOOD_STORAGE_LOCATIONS.get(str(self.delivery.food), "fridge")
+
+        item = FoodItem(
+            name=str(self.delivery.food),
+            nutrition=float(self.delivery.nutrition),
+            created_game_min=self.time.minutes,
+            base_quality=int(self.delivery.quality),
+            source="delivery",
+            stored_in_fridge=False,
+            correct_storage=correct_storage,
+        )
+
+        lines = [
+            self.fede.voice(f"Il rider aspetta con {item.name.lower()}"),
+            self.fede.voice("Decido adesso: mangio o rimando?"),
+        ]
+
+        choices = [
+            Choice("Mangia ora", "DELIVERY_EAT_NOW", item),
+            Choice("Metti in frigo", "DELIVERY_STORE_FRIDGE", item),
+            Choice("Non ora", "CLOSE"),
+        ]
+        self.say("Porta", lines, choices)
+        return
 
         def attempt_steal_from_person_spesa(
             self: "GameProtocol", owner_name: str, item_index: int
@@ -1663,10 +1812,7 @@ class Game(MenuAndSystemDelegatesMixin, AnimationMixin, PersistenceMixin, GameEn
                         person_a = min(npc_name, owner)
                         person_b = max(npc_name, owner)
                         key = f"{person_a}:{person_b}"
-                        if (
-                            hasattr(self, "social_system")
-                            and key in self.social_system.state.relationships
-                        ):
+                        if self.social_system and key in self.social_system.state.relationships:
                             edge = self.social_system.state.relationships[key]
                             edge.affinity_score = max(0.0, edge.affinity_score - 18.0)
                     except Exception as e:
@@ -1834,6 +1980,13 @@ class Game(MenuAndSystemDelegatesMixin, AnimationMixin, PersistenceMixin, GameEn
     # Interactions (objects)
     # -----------------------------
     def interact(self, obj_id: str) -> None:
+        # Allow NPC interactions via obj_id == "npc:<name>"
+        if isinstance(obj_id, str) and obj_id.startswith("npc:"):
+            npc_name = obj_id.split(":", 1)[1]
+            self._open_npc_dialogue(npc_name)
+            return
+
+        choices: list[Choice] = []
         if obj_id == "finestra":
             lines = self._window_observe_lines()
 
@@ -1844,7 +1997,7 @@ class Game(MenuAndSystemDelegatesMixin, AnimationMixin, PersistenceMixin, GameEn
                     )
                 )
 
-            choices: list[Choice] = []
+            choices = []
             if self.window.dirt >= 0.75:
                 choices.append(Choice("Pulisci la finestra", "WINDOW_CLEAN"))
             choices.append(Choice("Chiudi", "CLOSE"))
@@ -1924,7 +2077,16 @@ class Game(MenuAndSystemDelegatesMixin, AnimationMixin, PersistenceMixin, GameEn
                 fridge_choices.append(Choice("Posiziona ingrediente", "FRIDGE_MENU_STORE"))
             fridge_choices.append(Choice("Chiudi", "CLOSE"))
 
-            self.say("Frigo", ["Apri il frigo.", "Cosa vuoi fare?"], fridge_choices)
+            if self.fridge.items:
+                preview_items = [it.name for it in self.fridge.items[:5]]
+                preview_text = ", ".join(preview_items)
+                if len(self.fridge.items) > 5:
+                    preview_text += ", ..."
+                fridge_lines = ["Apri il frigo.", f"Disponibili: {preview_text}"]
+            else:
+                fridge_lines = ["Apri il frigo.", "E vuoto."]
+
+            self.say("Frigo", fridge_lines, fridge_choices)
             return
 
         if obj_id == "dispensa":
@@ -1939,10 +2101,10 @@ class Game(MenuAndSystemDelegatesMixin, AnimationMixin, PersistenceMixin, GameEn
                     qlab = ["bassa", "media", "alta"][q]
                     # Permetti di mangiare gli alimenti della dispensa
                     label = f"{it.name} ({qlab})"
-                    choices.append(Choice(label, "PANTRY_EAT", idx))
-            choices.append(Choice("Chiudi", "CLOSE"))
+                    dispensa_choices.append(Choice(label, "PANTRY_EAT", idx))
+            dispensa_choices.append(Choice("Chiudi", "CLOSE"))
 
-            self.say("Dispensa", ["Luogo fresco e asciutto.", "Scegli."], choices)
+            self.say("Dispensa", ["Luogo fresco e asciutto.", "Scegli."], dispensa_choices)
             return
 
         if obj_id == "piano_cottura":
@@ -2106,17 +2268,16 @@ class Game(MenuAndSystemDelegatesMixin, AnimationMixin, PersistenceMixin, GameEn
                     if item_idx >= 0:
                         owner_label = ""
                         try:
-                            owner = getattr(it, "owner", None)
+                            owner = getattr(item, "owner", None)
                             if owner and owner != getattr(self.fede, "name", ""):
-                                owner_label = f" — di {it.owner}"
+                                owner_label = f" — di {item.owner}"
                         except Exception as e:
                             logger.exception(
-                                "Failed reading owner for fridge item %s: %s",
-                                getattr(it, "name", None),
+                                "Failed reading owner for table item %s: %s",
+                                getattr(item, "name", None),
                                 e,
                                 exc_info=True,
                             )
-                            owner_label = ""
                             owner_label = ""
                         choices.append(
                             Choice(
@@ -2696,11 +2857,12 @@ class Game(MenuAndSystemDelegatesMixin, AnimationMixin, PersistenceMixin, GameEn
         if not self.lottery_handler:
             return
 
-        for npc_state in self.npc_system.npc_states:
-            npc = npc_state.character
-            if npc.name == self.fede.name:
-                continue
-            self.lottery_handler.buy_quick_ticket(npc.name, count=5)
+        if self.npc_system:
+            for npc_state in self.npc_system.npc_states:
+                npc = npc_state.character
+                if npc.name == self.fede.name:
+                    continue
+                self.lottery_handler.buy_quick_ticket(npc.name, count=5)
 
     def _build_save_payload(self) -> "SavePayload":
         """Delegate building save payload to `main_persistence.build_save_payload`."""
@@ -2708,44 +2870,20 @@ class Game(MenuAndSystemDelegatesMixin, AnimationMixin, PersistenceMixin, GameEn
 
         return build_save_payload(self)
 
-    # -----------------------------
-    # Actions
-    # -----------------------------
-    def _resolve_action(self, action: str, data: object | None) -> None:
-        # === UI / CLOSE ===
-        if action == "CLOSE":
-            if hasattr(self, "audio_manager") and self.audio_manager:
-                self.audio_manager.play("menu_close")
-            self.dialogue.close()
-            if hasattr(self, "active_npc_dialogue"):
-                self.active_npc_dialogue = None
-            return
+    def _resolve_phone_and_lottery_actions(self, action: str, data: object | None) -> bool:
+        aliases = action_aliases(action)
 
-        # Risposte a dialoghi NPC
-        if action.startswith("NPC_RESPONSE_"):
-            from systems.npc_dialogue import PlayerResponse
-
-            if (
-                hasattr(self, "active_npc_dialogue")
-                and self.active_npc_dialogue
-                and isinstance(data, PlayerResponse)
-            ):
-                self._handle_npc_response(self.active_npc_dialogue["npc_name"], data)
-                self.active_npc_dialogue = None
-            return
-
-        # === PHONE / MENUS ===
         if action == "PHONE_ORDER_MENU":
             self.open_phone_order_menu()
-            return
+            return True
 
         if action == "PHONE_SPESA_MENU":
             self.open_phone_spesa_menu()
-            return
+            return True
 
         if action == "PHONE_VIEW_OTHER_SPESA":
             self.menu_handler.open_phone_view_other_spesa()
-            return
+            return True
 
         if action == "STEAL_FROM_PERSON_SPESA":
             # data = (owner, index)
@@ -2757,9 +2895,9 @@ class Game(MenuAndSystemDelegatesMixin, AnimationMixin, PersistenceMixin, GameEn
                 logger.exception(
                     "STEAL_FROM_PERSON_SPESA action failed for data %s: %s", data, e, exc_info=True
                 )
-            return
+            return True
 
-        if action == "VIEW_PENDING":
+        if "VIEW_PENDING" in aliases:
             # data = owner_name -> allow attempt to steal from pending arrived
             try:
                 owner = cast(str, data)
@@ -2769,11 +2907,11 @@ class Game(MenuAndSystemDelegatesMixin, AnimationMixin, PersistenceMixin, GameEn
                 logger.exception(
                     "VIEW_PENDING action failed for data %s: %s", data, e, exc_info=True
                 )
-            return
+            return True
 
         if action == "PHONE_ALTRO_MENU":
             self.open_phone_altro_menu()
-            return
+            return True
 
         if action == "SPESA_ADD":
             # data è il nome del prodotto
@@ -2783,186 +2921,184 @@ class Game(MenuAndSystemDelegatesMixin, AnimationMixin, PersistenceMixin, GameEn
             self.spesa_cart[item_name] += 1
             self.spesa_last_sel = self.dialogue.sel  # Salva la selezione corrente
             self.open_phone_spesa_menu()
-            return
+            return True
 
-        if action == "SPESA_CHECKOUT":
+        if "SPESA_CHECKOUT" in aliases:
             # Ordina tutto il carrello
             self.delivery_system.start_spesa_delivery()
-            return
+            return True
 
         if action == "SPESA_CLEAR":
             self.spesa_cart.clear()
             self.spesa_last_sel = 0  # Reset selezione quando svuoti il carrello
             self.open_phone_spesa_menu()
-            return
+            return True
 
-        if action == "PHONE_BACK":
+        if "PHONE_BACK" in aliases:
             self.open_phone()
-            return
+            return True
 
         if action == "BORSA_SAVES":
             self.menu_handler.open_borsa_saves()
-            return
+            return True
 
         if action == "BORSA_BACK":
             self.open_inventory_menu()
-            return
+            return True
 
-        if action == "PHONE_ORDER":
+        if "PHONE_ORDER" in aliases:
             self.dialogue.close()
             self.delivery_system.start_delivery(cast(str, data))
-            return
+            return True
 
         if action == "PHONE_LOTTERY_MENU":
             self.lottery_handler.open_phone_lottery_menu()
-            return
-        if action == "PHONE_BANK":
+            return True
+
+        if "PHONE_BANK" in aliases:
             self.menu_handler.open_phone_bank()
-            return
+            return True
 
         if action == "PHONE_NEWS":
             self.menu_handler.open_phone_news()
-            return
+            return True
 
-        # === LOTTERY ===
         if action == "LOTTERY_PLAY":
             self.lottery_handler.lottery_rules()
-            return
+            return True
 
         if action == "LOTTERY_START_SELECTION":
             self.lottery_handler.lottery_start_selection()
-            return
+            return True
 
         if action == "LOTTERY_RANDOM_FULL":
             self.lottery_handler.lottery_generate_random()
-            return
+            return True
 
-        if action == "LOTTERY_MENU":
+        if "LOTTERY_MENU" in aliases:
             self.lottery_handler.lottery_menu()
-            return
+            return True
 
-        if action == "LOTTERY_BUY":
+        if "LOTTERY_BUY" in aliases:
             self.lottery_handler.lottery_buy()
-            return
+            return True
 
-        if action == "LOTTERY_STATS":
+        if "LOTTERY_STATS" in aliases:
             self.lottery_handler.open_lottery_stats()
-            return
+            return True
+
+        if "LOTTERY_CHECK_DRAW" in aliases:
+            self.lottery_handler.check_draw_time()
+            return True
 
         if action == "LOTTERY_SCRATCH_MENU":
             self.lottery_handler.scratch_menu()
-            return
+            return True
 
         if action == "LOTTERY_SCRATCH_BUY":
             self.lottery_handler.scratch_buy(cast(str, data))
-            return
+            return True
 
         if action == "LOTTERY_DIECI_MENU":
             self.lottery_handler.dieci_menu()
-            return
+            return True
 
         if action == "LOTTERY_DIECI_START_SELECTION":
-            self.lottery_handler.dieci_start_selection(int(str(data)))
-            return
+            selection = _parse_int_payload(data)
+            if selection is None:
+                return True
+            self.lottery_handler.dieci_start_selection(selection)
+            return True
 
         if action == "LOTTERY_DIECI_PLAY":
-            stake = int(str(data)) if data is not None else None
+            stake = _parse_int_payload(data)
             self.lottery_handler.dieci_play(stake)
-            return
+            return True
 
-        if action == "ITEM_TAKE":
-            taken_item: Item = cast(Item, data)
-            self._take_item(taken_item)
-            return
+        return False
 
-        if action == "ITEM_INSPECT":
-            idx = int(str(data))
-            self.menu_handler.inspect_item(idx)
-            return
+    def _resolve_media_actions(self, action: str, data: object | None) -> bool:
+        aliases = action_aliases(action)
 
-        if action == "CONTEXT_INTERACT":
-            # Data is object id
-            self.dialogue.close()
-            self.interact(cast(str, data))
-            return
-
-        if action == "CONTEXT_ITEM_TAKE":
-            # Data is item index in world_items
-            self.dialogue.close()
-            idx = int(str(data))
-            if 0 <= idx < len(self.world_items):
-                self._take_item(self.world_items[idx])
-            return
-
-        if action == "TV_NEWS":
+        if "TV_NEWS" in aliases:
             self.dialogue.close()
             self.menu_handler.show_news_menu()  # Mostra menu principale
-            return
+            return True
 
-        if action == "NEWS_MENU":
+        if "NEWS_MENU" in aliases:
             self.menu_handler.show_news_menu()  # Torna al menu
-            return
+            return True
 
-        if action == "NEWS_SPORTS":
+        if "NEWS_SPORTS" in aliases:
             self.menu_handler.show_news_viewer("sports")  # Mostra notizie sportive
-            return
+            return True
 
-        if action == "NEWS_GENERAL":
+        if "NEWS_GENERAL" in aliases:
             self.menu_handler.show_news_viewer("general")  # Mostra notizie generali
-            return
+            return True
 
         if action == "NEWS_NEXT":
             # Deprecato, ora usa NEWS_SPORTS o NEWS_GENERAL
             self.menu_handler.show_news_menu()
-            return
+            return True
 
-        if action == "TV_LOTTO":
+        if "TV_LOTTO" in aliases:
             self.lottery_handler.show_tv_lotto_channel()
-            return
+            return True
 
-        if action == "TV_AFFARI_TUOI":
+        if "TV_AFFARI_TUOI" in aliases:
             self.menu_handler.show_affari_tuoi_channel()
-            return
+            return True
 
         if action == "TV_MENU":
             self.dialogue.close()
             self.interact("tv")
-            return
+            return True
 
         if action == "TV_CHANNEL":
             if data is None:
-                return
-            self._tv_show_channel(int(str(data)))
-            return
+                return True
+            channel_id = _parse_int_payload(data)
+            if channel_id is None:
+                return True
+            self._tv_show_channel(channel_id)
+            return True
 
         if action == "TV_SCHED_UP":
             if data is None:
-                return
-            channel_id = int(str(data))
+                return True
+            channel_id = _parse_int_payload(data)
+            if channel_id is None:
+                return True
             offset_key = f"tv_schedule_offset_{channel_id}"
             offset = int(getattr(self, offset_key, 0))
             setattr(self, offset_key, max(0, offset - 1))
             self._tv_show_channel(channel_id)
-            return
+            return True
 
         if action == "TV_SCHED_DOWN":
             if data is None:
-                return
-            channel_id = int(str(data))
+                return True
+            channel_id = _parse_int_payload(data)
+            if channel_id is None:
+                return True
             offset_key = f"tv_schedule_offset_{channel_id}"
             offset = int(getattr(self, offset_key, 0))
             schedule = self._tv_schedule(channel_id)
             max_offset = max(0, len(schedule) - 8)
             setattr(self, offset_key, min(max_offset, offset + 1))
             self._tv_show_channel(channel_id)
-            return
+            return True
 
         if action == "TV_PROGRAM_WATCH":
             tv_payload = cast(dict, data) if data else {}
-            channel_id = int(str(tv_payload.get("channel", 1)))
+            channel_id = _parse_int_payload(tv_payload.get("channel", 1))
+            if channel_id is None:
+                channel_id = 1
             program = self._tv_get_program(channel_id, self.time.minutes)
-            # start = int(program["start"])  # UNUSED
-            end = int(str(program["end"]))
+            end = _parse_int_payload(program.get("end"))
+            if end is None:
+                return True
             kind = str(program["kind"])
             title = str(program["title"])
 
@@ -2970,7 +3106,7 @@ class Game(MenuAndSystemDelegatesMixin, AnimationMixin, PersistenceMixin, GameEn
             current_min = int(self.time.minutes) % 1440
             if current_min >= end:
                 self.queue_popup("TV", [self.fede.voice("Il programma è già finito.")])
-                return
+                return True
 
             remaining = end - current_min
             self._tv_advance_time(remaining)
@@ -2989,11 +3125,11 @@ class Game(MenuAndSystemDelegatesMixin, AnimationMixin, PersistenceMixin, GameEn
                         "TV",
                         [self.fede.voice(f"Ho guardato '{title}'. Nessuna nuova ricetta.")],
                     )
-                return
+                return True
 
             if kind == "news":
                 self._tv_show_news_slot(current_min)
-                return
+                return True
 
             # Programmi normali: relax proporzionale alla durata
             fru_delta = -0.10 * (remaining / 60.0)
@@ -3002,12 +3138,10 @@ class Game(MenuAndSystemDelegatesMixin, AnimationMixin, PersistenceMixin, GameEn
                 "TV",
                 [self.fede.voice(f"Ho guardato '{title}'.")],
             )
-            return
+            return True
 
         if action == "TV_STREAMPLUS":
-            """Usa StreamPlus - Sottoscrizione a 15€/mese per guardare film"""
             if not self.streamplus_active:
-                # Non ha ancora attivato - mostra messaggio di attivazione
                 if self.bank.saldo >= 15.0:
                     choices = [
                         Choice("Attiva (15€/mese)", "TV_STREAMPLUS_ACTIVATE"),
@@ -3027,7 +3161,6 @@ class Game(MenuAndSystemDelegatesMixin, AnimationMixin, PersistenceMixin, GameEn
                         [self.fede.voice("Non ho 15€. Forse più tardi.")],
                     )
             else:
-                # Ha già attivato - guarda un film
                 self.time.minutes += 120  # 2 ore di film
                 self.fede.add_frustrazione(-0.15)
                 self.say(
@@ -3037,10 +3170,9 @@ class Game(MenuAndSystemDelegatesMixin, AnimationMixin, PersistenceMixin, GameEn
                         self.fede.voice("Il mondo può aspettare."),
                     ],
                 )
-            return
+            return True
 
         if action == "TV_STREAMPLUS_ACTIVATE":
-            """Attiva l'abbonamento a StreamPlus"""
             self.streamplus_active = True
             self.bank.withdraw(15.0, "StreamPlus abbonamento mensile")
             self.time.minutes += 120  # Guarda un film subito
@@ -3052,7 +3184,7 @@ class Game(MenuAndSystemDelegatesMixin, AnimationMixin, PersistenceMixin, GameEn
                     self.fede.voice("Due ore di relax. Niente di più bello al mondo."),
                 ],
             )
-            return
+            return True
 
         if action == "TV_ZAPPING":
             self.dialogue.close()
@@ -3064,106 +3196,416 @@ class Game(MenuAndSystemDelegatesMixin, AnimationMixin, PersistenceMixin, GameEn
                 self.fede.needs.sleep_today_hours = 0.0
                 self.time.last_forced_event_at_game_min = self.time.minutes
 
-            # Check if during zapping we encounter Affari Tuoi
-            if self.affari_tuoi_system.is_show_on_air():
-                # 50% chance to stumble upon Affari Tuoi during zapping
-                if random.random() < 0.5:
-                    self.affari_tuoi_system.player_starts_watching(self.fede.region)
+            if self.affari_tuoi_system.is_show_on_air() and random.random() < 0.5:
+                self.affari_tuoi_system.player_starts_watching(self.fede.region)
 
-                    # Advance time to end of show (21:20)
-                    show_end_minutes = (21 * 60) + 20  # 1280
-                    minutes_today = self.time.minutes % 1440
-                    if minutes_today < show_end_minutes:
-                        self.time.minutes += show_end_minutes - minutes_today
+                show_end_minutes = (21 * 60) + 20  # 1280
+                minutes_today = self.time.minutes % 1440
+                if minutes_today < show_end_minutes:
+                    self.time.minutes += show_end_minutes - minutes_today
 
-                    # Show dialogue
-                    region = self.affari_tuoi_system.state.player_region
-                    prize = self.affari_tuoi_system.state.contestant_prize
+                region = self.affari_tuoi_system.state.player_region
+                prize = self.affari_tuoi_system.state.contestant_prize
 
-                    if self.affari_tuoi_system.state.contestant_won:
-                        self.say(
-                            "Affari Tuoi",
-                            [
-                                self.fede.voice("C'è Affari Tuoi!"),
-                                self.fede.voice(f"{region}! Ha vinto {prize}€!"),
-                                self.fede.voice("Sti programmi ti assorbono..."),
-                            ],
-                        )
-                    else:
-                        self.say(
-                            "Affari Tuoi",
-                            [
-                                self.fede.voice("C'è Affari Tuoi!"),
-                                self.fede.voice(f"{region}... ha perso il pacco con {prize}€..."),
-                                self.fede.voice("Sti programmi ti assorbono..."),
-                            ],
-                        )
-                    return
+                if self.affari_tuoi_system.state.contestant_won:
+                    self.say(
+                        "Affari Tuoi",
+                        [
+                            self.fede.voice("C'è Affari Tuoi!"),
+                            self.fede.voice(f"{region}! Ha vinto {prize}€!"),
+                            self.fede.voice("Sti programmi ti assorbono..."),
+                        ],
+                    )
+                else:
+                    self.say(
+                        "Affari Tuoi",
+                        [
+                            self.fede.voice("C'è Affari Tuoi!"),
+                            self.fede.voice(f"{region}... ha perso il pacco con {prize}€..."),
+                            self.fede.voice("Sti programmi ti assorbono..."),
+                        ],
+                    )
+                return True
 
-            # Scrolla come il gabinetto/telefono
             if random.random() < 0.6:  # 60% di chance di avere effetto positivo
                 self.fede.add_frustrazione(-0.05)
                 self.say_fede("Guardo. E per un'ora il mondo non esiste")
             else:
                 self.fede.add_frustrazione(0.02)
                 self.say_fede("Guardo. Ma tutto è lo stesso")
-            return
+            return True
 
-        # === COOKING ===
-        if action == "INTERRUPT_COOKING":
-            """Interrompi cottura prima del dovuto - cibo crudo mangiato subito con malus"""
-            if self.cooking.cooking_item:
-                # Il cibo è crudo perché tolto troppo presto
-                raw_item = self.cooking.cooking_item
-                raw_item.is_raw = True
-                raw_item.is_hot = False
+        return False
 
-                # Mangia direttamente il cibo crudo (+2 fame, +25% frustrazione, bagno)
-                self._eat_food_item(raw_item)
-                self.cooking.is_cooking = False
-            return
+    def _resolve_item_and_context_actions(self, action: str, data: object | None) -> bool:
+        if action == "ITEM_TAKE":
+            taken_item: Item = cast(Item, data)
+            self._take_item(taken_item)
+            return True
 
-        if action == "COOKING_EAT_NOW":
-            """Mangia subito il piatto cotto"""
-            if self.cooking.cooking_item:
-                self._eat_food_item(self.cooking.cooking_item)
-                self.cooking.is_cooking = False
-                # Pulisci i flag
-                if hasattr(self.cooking, "_ready_popup_shown"):
-                    delattr(self.cooking, "_ready_popup_shown")
-                if hasattr(self.cooking, "_pop_up_burnt_shown"):
-                    delattr(self.cooking, "_pop_up_burnt_shown")
-            return
+        if action == "ITEM_INSPECT":
+            idx = _parse_int_payload(data)
+            if idx is None:
+                return True
+            self.menu_handler.inspect_item(idx)
+            return True
 
-        if action == "COOKING_PUT_FRIDGE":
-            """Metti il piatto in frigo"""
-            if self.cooking.cooking_item:
-                # Check fridge space limit (15 items max)
-                if len(self.fridge.items) >= 15:
-                    self.say_fede("Hai finito lo spazio in frigo! Butta qualcosa")
-                    return
-                self.fridge.add_item(self.cooking.cooking_item)
-                self.say_fede(f"Ho messo {self.cooking.cooking_item.name} in frigo.")
-                self.cooking.is_cooking = False
-                # Pulisci i flag
-                if hasattr(self.cooking, "_ready_popup_shown"):
-                    delattr(self.cooking, "_ready_popup_shown")
-                if hasattr(self.cooking, "_pop_up_burnt_shown"):
-                    delattr(self.cooking, "_pop_up_burnt_shown")
-            return
+        if action == "CONTEXT_INTERACT":
+            # Data is object id
+            self.dialogue.close()
+            self.interact(cast(str, data))
+            return True
 
-        if action == "PHONE_SAVES":
-            self.menu_handler.open_phone_saves()
-            return
+        if action == "CONTEXT_ITEM_TAKE":
+            # Data is item index in world_items
+            self.dialogue.close()
+            idx = _parse_int_payload(data)
+            if idx is None:
+                return True
+            if 0 <= idx < len(self.world_items):
+                self._take_item(self.world_items[idx])
+            return True
 
-        if action == "PHONE_SAVE_SLOT":
+        return False
+
+    def _resolve_hygiene_actions(self, action: str, data: object | None) -> bool:
+        aliases = action_aliases(action)
+
+        if "WINDOW_CLEAN" in aliases:
+            if self.window.dirt < 0.75:
+                self.say_fede("È già decente")
+                return True
+            self.window.dirt = clamp(self.window.dirt - 0.70, 0.0, 1.0)
+            self.window.last_clean_day = self.time.day
+            self.fede.add_frustrazione(-0.03)
+            self.say_fede("Pulisco. E il mondo torna un filo più leggibile")
+            return True
+
+        if "CLEAN_TABLE" in aliases:
+            if self.house.table_state() == "CLEAN":
+                self.say_fede("È già pulito")
+                return True
+            self.house.clean_table()
+            self.fede.add_frustrazione(-0.06)
+            self.say_fede("Pulisco. E per un attimo respiro")
+            return True
+
+        if "GABINETTO_USE" in aliases:
+            self.dialogue.close()
+            b_before = self.fede.needs.bathroom_level()
+            self.fede.needs.bathroom_today = 0.0
+            self.fede.add_frustrazione(-0.05)
+
+            if b_before > 0.92:
+                msg = "Aaaah. Adesso respiro"
+            elif b_before > 0.72:
+                msg = "Ok, almeno questo funziona"
+            else:
+                msg = "Fatto. Era prematuro ma fatto"
+            self.say_fede(msg)
+            return True
+
+        if action == "DOCCIA_USE":
+            self.dialogue.close()
             if data is None:
-                return
-            slot = int(str(data))
-            # Primo salvataggio non esiste? Salva. Altrimenti mostra menu
+                return True
+            mins = _parse_int_payload(data)
+            if mins is None:
+                return True
+            self.time.minutes += mins
+            while self.time.minutes >= 1440:
+                self.time.minutes -= 1440
+                self.time.day = (self.time.day + 1) % 7
+                self.fede.needs.meals_today = 0.0
+                self.fede.needs.sleep_today_hours = 0.0
+                self.time.last_forced_event_at_game_min = self.time.minutes
+
+            hy_before = self.fede.needs.hygiene_level()
+            self.fede.needs.hygiene_today = 1.0
+            self.fede.add_frustrazione(-0.2)
+
+            if mins >= 15:
+                if hy_before > 0.75:
+                    msg = "Finalmente pulita. Mi sento umana di nuovo"
+                else:
+                    msg = "Bella doccia. Mi stacco la testa un attimo"
+            else:
+                if hy_before > 0.75:
+                    msg = "Veloce, ma aiuta. Un po'"
+                else:
+                    msg = "Splash. Bastava"
+            self.say_fede(msg)
+            return True
+
+        if action == "GABINETTO_PIPI":
+            self.dialogue.close()
+            b_before = self.fede.needs.bathroom_level()
+            self.fede.needs.bathroom_today = max(0.0, self.fede.needs.bathroom_today - 0.6)
+            self.fede.add_frustrazione(-0.03)
+            self.time.minutes += 2
+
+            if b_before > 0.92:
+                msg = "Aaaah. Liberato"
+            elif b_before > 0.72:
+                msg = "Ok, almeno questo funziona"
+            else:
+                msg = "Fatto. Serve meno che niente"
+            self.say_fede(msg)
+            return True
+
+        if action == "GABINETTO_CACCA":
+            self.dialogue.close()
+            b_before = self.fede.needs.bathroom_level()
+            self.fede.needs.bathroom_today = 0.0
+            self.fede.add_frustrazione(-0.05)
+            self.time.minutes += 5
+
+            if b_before > 0.92:
+                msg = "Aaaah. Adesso respiro"
+            elif b_before > 0.72:
+                msg = "Ok, finalmente"
+            else:
+                msg = "Fatto. Era prematuro ma fatto"
+            self.say_fede(msg)
+            return True
+
+        if action == "GABINETTO_SCROLL":
+            self.dialogue.close()
+            self.fede.add_frustrazione(random.uniform(-0.04, 0.02))
+            self.time.minutes += random.randint(3, 8)
+
+            if random.random() < 0.20:
+                unlearned = [r for r in RECIPES.keys() if r not in self.learned_recipes]
+                if unlearned:
+                    learned_recipe = random.choice(unlearned)
+                    self.learned_recipes.add(learned_recipe)
+                    self.say_fede(f"Aspetta... {learned_recipe}? Interessante. Salvo")
+                    return True
+
+            msgs = [
+                "Che disastro...",
+                "Mi fa ridere. Almeno quello",
+                "Non guardo più. Un inferno",
+                "Cose interessanti. Tipo sempre",
+                "Mi è passato il disagio? No.",
+            ]
+            self.say_fede(random.choice(msgs))
+            return True
+
+        if action == "LAVANDINO_FACCIA":
+            self.dialogue.close()
+            self.fede.needs.hygiene_today = min(1.0, self.fede.needs.hygiene_today + 0.20)
+            self.fede.add_frustrazione(-0.03)
+            self.time.minutes += 2
+            self.say_fede("Acqua fredda. Aiuta un po'")
+            return True
+
+        if action == "LAVANDINO_MANI":
+            self.dialogue.close()
+            self.fede.needs.hygiene_today = min(1.0, self.fede.needs.hygiene_today + 0.15)
+            self.fede.add_frustrazione(-0.02)
+            self.time.minutes += 2
+            self.say_fede("Pulite. Almeno qualcosa")
+            return True
+
+        if action == "LAVANDINO_DENTI":
+            self.dialogue.close()
+            self.fede.needs.hygiene_today = min(1.0, self.fede.needs.hygiene_today + 0.25)
+            self.fede.add_frustrazione(-0.04)
+            self.time.minutes += 3
+            self.say_fede("Puliti. Mi sento più umana")
+            return True
+
+        if action == "LAVANDINO_SPECCHIO":
+            self.dialogue.close()
+            mirror_effect = random.uniform(-0.08, 0.08)
+            self.fede.add_frustrazione(mirror_effect)
+            self.time.minutes += 1
+
+            if mirror_effect > 0:
+                msgs = [
+                    "Sono uno schifo. Davvero.",
+                    "Non mi riconosco più",
+                    "Che delusione",
+                    "Mi odio. Così, a prima vista",
+                ]
+                self.say_fede(random.choice(msgs))
+            else:
+                msgs = [
+                    "Accettabile. Vado avanti",
+                    "Poteva andare peggio",
+                    "Non è male, dai",
+                    "Mi piaccio oggi. Strano",
+                ]
+                self.say_fede(random.choice(msgs))
+            return True
+
+        return False
+
+    def _resolve_rest_and_sleep_actions(self, action: str, data: object | None) -> bool:
+        aliases = action_aliases(action)
+
+        if action == "WAIT":
+            if data is None:
+                return True
+            mins = _parse_int_payload(data)
+            if mins is None:
+                return True
+            self.time.minutes += mins
+            while self.time.minutes >= 1440:
+                self.time.minutes -= 1440
+                self.time.day = (self.time.day + 1) % 7
+                self.fede.needs.meals_today = 0.0
+                self.fede.needs.sleep_today_hours = 0.0
+                self.time.last_forced_event_at_game_min = self.time.minutes
+            self.fede.add_frustrazione(-mins * 0.001)
+            self.dialogue.close()
+
+            if mins >= 60:
+                msg = self.fede.voice("Un'ora. La testa fa meno rumore. Poco, ma aiuta.")
+            else:
+                msg = self.fede.voice("Quindici minuti. Il peso scende. Per un attimo.")
+            self.queue_popup("Divano", [msg])
+            return True
+
+        if action == "DIVANO_REST":
+            if data is None:
+                return True
+            mins = _parse_int_payload(data)
+            if mins is None:
+                return True
+            self.time.minutes += mins
+            while self.time.minutes >= 1440:
+                self.time.minutes -= 1440
+                self.time.day = (self.time.day + 1) % 7
+                self.fede.needs.meals_today = 0.0
+                self.fede.needs.sleep_today_hours = 0.0
+                self.time.last_forced_event_at_game_min = self.time.minutes
+            self.fede.add_frustrazione(-mins * 0.0015)
+            self.dialogue.close()
+
+            if mins >= 60:
+                msg = self.fede.voice("Un'ora. La testa fa meno rumore. Poco, ma aiuta.")
+            else:
+                msg = self.fede.voice("Quindici minuti. Il peso scende. Per un attimo.")
+            self.queue_popup("Divano", [msg])
+            return True
+
+        if action == "DIVANO_TV":
+            choices = [
+                Choice("Notizie", "TV_NEWS"),
+                Choice("Lotto", "TV_LOTTO"),
+                Choice("Canale 1 (Palinsesto)", "TV_CHANNEL", 1),
+                Choice("Canale 2 (Palinsesto)", "TV_CHANNEL", 2),
+                Choice("Canale 3 (Palinsesto)", "TV_CHANNEL", 3),
+                Choice("Usa StreamPlus", "TV_STREAMPLUS"),
+            ]
+
+            if self.affari_tuoi_system.is_show_on_air():
+                choices.append(Choice("Affari Tuoi", "TV_AFFARI_TUOI"))
+
+            choices.append(Choice("Zapping (scrolla)", "TV_ZAPPING"))
+            choices.append(Choice("Spegni", "CLOSE"))
+
+            self.say(
+                "TV",
+                [self.fede.voice("Accendo la TV. Vediamo cosa c'è.")],
+                choices,
+            )
+            return True
+
+        if action == "DIVANO_MUSIC":
+            self.dialogue.close()
+            self.time.minutes += 18
+            while self.time.minutes >= 1440:
+                self.time.minutes -= 1440
+                self.time.day = (self.time.day + 1) % 7
+                self.fede.needs.meals_today = 0.0
+                self.fede.needs.sleep_today_hours = 0.0
+                self.time.last_forced_event_at_game_min = self.time.minutes
+
+            self.fede.add_frustrazione(-0.07)
+            msgs = [
+                "Musica. Il silenzio sparisce",
+                "Canzoni. Qualcuno capisce. Un poco",
+                "Note. Il battito rallenta",
+                "Ritmo. La mente respira",
+            ]
+            self.say_fede(random.choice(msgs))
+            return True
+
+        if "SLEEP" in aliases:
+            if data is None:
+                return True
+            hours = _parse_int_payload(data)
+            if hours is None:
+                return True
+            minutes_slept = hours * 60
+
+            if hours >= 4:
+                self._show_day_summary()
+
+            self.needs_system.update_needs(minutes_slept * 0.5)
+
+            start_day = self.time.day
+            start_minutes = self.time.minutes
+
+            self.time.minutes += minutes_slept
+            while self.time.minutes >= 1440:
+                self.time.minutes -= 1440
+                self.time.day = (self.time.day + 1) % 7
+                self.fede.needs.meals_today = 0.0
+                self.fede.needs.sleep_today_hours = 0.0
+                self.time.last_forced_event_at_game_min = self.time.minutes
+
+            end_day = self.time.day
+            end_minutes = self.time.minutes
+            self._process_lottery_draws_between(start_day, start_minutes, end_day, end_minutes)
+            self.fede.add_sleep(hours)
+            self.fede.add_frustrazione(-0.05 * hours)
+            self.dialogue.close()
+            self.delivery_system.miss_delivery_due_to_sleep()
+
+            if hours >= 4:
+                self._save_game(0)
+
+            if hours >= 8:
+                msg = self.fede.voice("Otto ore. Mi sento quasi umana. Quasi.")
+            elif hours >= 4:
+                msg = self.fede.voice("Quattro ore. Non è niente, ma è qualcosa.")
+            else:
+                msg = self.fede.voice(
+                    "Un'ora. Un respiro. Quando torno a stare qui, sappi che è colpa tua."
+                )
+            self.queue_popup("Letto", [msg])
+
+            if (
+                is_night(self.time.minutes)
+                and hours >= 8
+                and self.fede.needs.frustrazione > 1.2
+                and (not self.rare.seen("rare_insomnia_first"))
+            ):
+                self.rare.mark("rare_insomnia_first")
+                self.queue_popup("Federica", [self.fede.voice("Mi giro e mi rigiro. Non parte")])
+            return True
+
+        return False
+
+    def _resolve_phone_persistence_actions(self, action: str, data: object | None) -> bool:
+        aliases = action_aliases(action)
+
+        if "PHONE_SAVES" in aliases:
+            self.menu_handler.open_phone_saves()
+            return True
+
+        if "PHONE_SAVE_SLOT" in aliases:
+            if data is None:
+                return True
+            slot = _parse_int_payload(data)
+            if slot is None:
+                return True
             existing = load_from_slot(slot)
             if existing:
-                # Slot occupato - mostra opzioni
                 choices = [
                     Choice("Sovrascrivi", "PHONE_SAVE_CONFIRM", slot),
                     Choice("Carica", "PHONE_LOAD_CONFIRM", slot),
@@ -3171,7 +3613,6 @@ class Game(MenuAndSystemDelegatesMixin, AnimationMixin, PersistenceMixin, GameEn
                 ]
                 self.say(f"Slot {slot + 1}", ["Cosa vuoi fare?"], choices)
             else:
-                # Slot vuoto - salva direttamente
                 self.dialogue.close()
                 self._save_persistent()
                 save_payload = self._build_save_payload()
@@ -3179,12 +3620,14 @@ class Game(MenuAndSystemDelegatesMixin, AnimationMixin, PersistenceMixin, GameEn
                     self.queue_popup("Smartphone", [self.fede.voice(f"Salvato in slot {slot + 1}")])
                 else:
                     self.queue_popup("Smartphone", [self.fede.voice("Errore nel salvataggio")])
-            return
+            return True
 
-        if action == "PHONE_SAVE_CONFIRM":
+        if "PHONE_SAVE_CONFIRM" in aliases:
             if data is None:
-                return
-            slot = int(str(data))
+                return True
+            slot = _parse_int_payload(data)
+            if slot is None:
+                return True
             self.dialogue.close()
             self._save_persistent()
             save_payload = self._build_save_payload()
@@ -3192,12 +3635,14 @@ class Game(MenuAndSystemDelegatesMixin, AnimationMixin, PersistenceMixin, GameEn
                 self.queue_popup("Smartphone", [self.fede.voice(f"Sovrascritto slot {slot + 1}")])
             else:
                 self.queue_popup("Smartphone", [self.fede.voice("Errore nel salvataggio")])
-            return
+            return True
 
-        if action == "PHONE_LOAD_CONFIRM":
+        if "PHONE_LOAD_CONFIRM" in aliases:
             if data is None:
-                return
-            slot = int(str(data))
+                return True
+            slot = _parse_int_payload(data)
+            if slot is None:
+                return True
             self.dialogue.close()
             slot_data = load_from_slot(slot)
             if slot_data:
@@ -3205,13 +3650,12 @@ class Game(MenuAndSystemDelegatesMixin, AnimationMixin, PersistenceMixin, GameEn
                 self.queue_popup("Smartphone", [self.fede.voice(f"Caricato slot {slot + 1}")])
             else:
                 self.queue_popup("Smartphone", [self.fede.voice("Errore nel caricamento")])
-            return
+            return True
 
-        if action == "PHONE_SCROLL":
+        if "PHONE_SCROLL" in aliases:
             mod = self._mods()
             self.time.minutes += 18
 
-            # 20% chance di imparare una ricetta
             if random.random() < 0.20:
                 unlearned = [r for r in RECIPES.keys() if r not in self.learned_recipes]
                 if unlearned:
@@ -3222,7 +3666,7 @@ class Game(MenuAndSystemDelegatesMixin, AnimationMixin, PersistenceMixin, GameEn
                         [self.fede.voice(f"Ehi, una ricetta: {learned_recipe}! La salvo")],
                         [Choice("Chiudi", "CLOSE")],
                     )
-                    return
+                    return True
 
             if random.random() < mod["scroll_pos"]:
                 self.fede.add_frustrazione(-0.04)
@@ -3258,275 +3702,161 @@ class Game(MenuAndSystemDelegatesMixin, AnimationMixin, PersistenceMixin, GameEn
                     ],
                     [Choice("Chiudi", "CLOSE")],
                 )
-            return
+            return True
 
-        # === CLEANING ===
-        if action == "WINDOW_CLEAN":
-            if self.window.dirt < 0.75:
-                self.say_fede("È già decente")
-                return
-            self.window.dirt = clamp(self.window.dirt - 0.70, 0.0, 1.0)
-            self.window.last_clean_day = self.time.day
-            self.fede.add_frustrazione(-0.03)
-            self.say_fede("Pulisco. E il mondo torna un filo più leggibile")
-            return
+        return False
 
-        if action == "CLEAN_TABLE":
-            if self.house.table_state() == "CLEAN":
+    def _resolve_cooking_core_actions(self, action: str, data: object | None) -> bool:
+        if action == "INTERRUPT_COOKING":
+            if self.cooking.cooking_item:
+                raw_item = self.cooking.cooking_item
+                raw_item.is_raw = True
+                raw_item.is_hot = False
+                self._eat_food_item(raw_item)
+                self.cooking.is_cooking = False
+            return True
+
+        if action == "COOKING_EAT_NOW":
+            if self.cooking.cooking_item:
+                self._eat_food_item(self.cooking.cooking_item)
+                self.cooking.is_cooking = False
+                if hasattr(self.cooking, "_ready_popup_shown"):
+                    delattr(self.cooking, "_ready_popup_shown")
+                if hasattr(self.cooking, "_pop_up_burnt_shown"):
+                    delattr(self.cooking, "_pop_up_burnt_shown")
+            return True
+
+        if action == "COOKING_PUT_FRIDGE":
+            if self.cooking.cooking_item:
+                if len(self.fridge.items) >= 15:
+                    self.say_fede("Hai finito lo spazio in frigo! Butta qualcosa")
+                    return True
+                self.fridge.add_item(self.cooking.cooking_item)
+                self.say_fede(f"Ho messo {self.cooking.cooking_item.name} in frigo.")
+                self.cooking.is_cooking = False
+                if hasattr(self.cooking, "_ready_popup_shown"):
+                    delattr(self.cooking, "_ready_popup_shown")
+                if hasattr(self.cooking, "_pop_up_burnt_shown"):
+                    delattr(self.cooking, "_pop_up_burnt_shown")
+            return True
+
+        if action == "CLEAN_COOKING_PAN":
+            if self.cooking.dirt_points == 0:
                 self.say_fede("È già pulito")
-                return
-            self.house.clean_table()
-            self.fede.add_frustrazione(-0.06)
-            self.say_fede("Pulisco. E per un attimo respiro")
-            return
+                return True
 
-        # === BATHROOM ===
-        if action == "GABINETTO_USE":
+            self.cooking.clean()
             self.dialogue.close()
-            b_before = self.fede.needs.bathroom_level()
-            self.fede.needs.bathroom_today = 0.0
-            self.fede.add_frustrazione(-0.05)
+            self.say_fede("Ho pulito il piano cottura. Ora brilla")
+            return True
 
-            # Messaggio basato su quanto urgeva
-            if b_before > 0.92:
-                msg = "Aaaah. Adesso respiro"
-            elif b_before > 0.72:
-                msg = "Ok, almeno questo funziona"
-            else:
-                msg = "Fatto. Era prematuro ma fatto"
-            self.say_fede(msg)
-            return
-
-        if action == "DOCCIA_USE":
-            self.dialogue.close()
+        if action == "THROW_BURNT_FOOD":
             if data is None:
-                return
-            mins = int(str(data))
-            self.time.minutes += mins
-            while self.time.minutes >= 1440:
-                self.time.minutes -= 1440
-                self.time.day = (self.time.day + 1) % 7
-                self.fede.needs.meals_today = 0.0
-                self.fede.needs.sleep_today_hours = 0.0
-                self.time.last_forced_event_at_game_min = self.time.minutes
-
-            hy_before = self.fede.needs.hygiene_level()
-            self.fede.needs.hygiene_today = 1.0
-            self.fede.add_frustrazione(-0.2)
-
-            # Messaggio basato su durata e stato igiene
-            if mins >= 15:
-                if hy_before > 0.75:
-                    msg = "Finalmente pulita. Mi sento umana di nuovo"
-                else:
-                    msg = "Bella doccia. Mi stacco la testa un attimo"
-            else:
-                if hy_before > 0.75:
-                    msg = "Veloce, ma aiuta. Un po'"
-                else:
-                    msg = "Splash. Bastava"
-            self.say_fede(msg)
-            return
-
-        if action == "GABINETTO_PIPI":
+                return True
+            idx = _parse_int_payload(data)
+            if idx is None:
+                return True
+            if idx < 0 or idx >= len(self.fede.inventory):
+                self.say_fede("Non trovo il cibo bruciato")
+                return True
+            inv_item = self.fede.inventory.pop(idx)
             self.dialogue.close()
-            b_before = self.fede.needs.bathroom_level()
-            self.fede.needs.bathroom_today = max(0.0, self.fede.needs.bathroom_today - 0.6)
-            self.fede.add_frustrazione(-0.03)
-            self.time.minutes += 2
+            self.say_fede(f"Butto {inv_item.name}. Che peccato... o forse no")
+            return True
 
-            if b_before > 0.92:
-                msg = "Aaaah. Liberato"
-            elif b_before > 0.72:
-                msg = "Ok, almeno questo funziona"
-            else:
-                msg = "Fatto. Serve meno che niente"
-            self.say_fede(msg)
-            return
+        return False
 
-        if action == "GABINETTO_CACCA":
-            self.dialogue.close()
-            b_before = self.fede.needs.bathroom_level()
-            self.fede.needs.bathroom_today = 0.0
-            self.fede.add_frustrazione(-0.05)
-            self.time.minutes += 5
+    def _resolve_cooking_fridge_actions(self, action: str, data: object | None) -> bool:
+        aliases = action_aliases(action)
 
-            if b_before > 0.92:
-                msg = "Aaaah. Adesso respiro"
-            elif b_before > 0.72:
-                msg = "Ok, finalmente"
-            else:
-                msg = "Fatto. Era prematuro ma fatto"
-            self.say_fede(msg)
-            return
-
-        if action == "GABINETTO_SCROLL":
-            self.dialogue.close()
-            self.fede.add_frustrazione(
-                random.uniform(-0.04, 0.02)
-            )  # Potrebbe migliorare o peggiorare l'umore
-            self.time.minutes += random.randint(3, 8)
-
-            # 20% chance di imparare una ricetta
-            if random.random() < 0.20:
-                unlearned = [r for r in RECIPES.keys() if r not in self.learned_recipes]
-                if unlearned:
-                    learned_recipe = random.choice(unlearned)
-                    self.learned_recipes.add(learned_recipe)
-                    self.say_fede(f"Aspetta... {learned_recipe}? Interessante. Salvo")
-                    return
-
-            msgs = [
-                "Che disastro...",
-                "Mi fa ridere. Almeno quello",
-                "Non guardo più. Un inferno",
-                "Cose interessanti. Tipo sempre",
-                "Mi è passato il disagio? No.",
-            ]
-            self.say_fede(random.choice(msgs))
-            return
-
-        if action == "LAVANDINO_FACCIA":
-            self.dialogue.close()
-            self.fede.needs.hygiene_today = min(1.0, self.fede.needs.hygiene_today + 0.20)
-            self.fede.add_frustrazione(-0.03)
-            self.time.minutes += 2
-            self.say_fede("Acqua fredda. Aiuta un po'")
-            return
-
-        if action == "LAVANDINO_MANI":
-            self.dialogue.close()
-            self.fede.needs.hygiene_today = min(1.0, self.fede.needs.hygiene_today + 0.15)
-            self.fede.add_frustrazione(-0.02)
-            self.time.minutes += 2
-            self.say_fede("Pulite. Almeno qualcosa")
-            return
-
-        if action == "LAVANDINO_DENTI":
-            self.dialogue.close()
-            self.fede.needs.hygiene_today = min(1.0, self.fede.needs.hygiene_today + 0.25)
-            self.fede.add_frustrazione(-0.04)
-            self.time.minutes += 3
-            self.say_fede("Puliti. Mi sento più umana")
-            return
-
-        if action == "LAVANDINO_SPECCHIO":
-            self.dialogue.close()
-            # Specchiati: 50/50 aumenta o diminuisce frustrazione
-            mirror_effect = random.uniform(-0.08, 0.08)
-            self.fede.add_frustrazione(mirror_effect)
-            self.time.minutes += 1
-
-            if mirror_effect > 0:
-                msgs = [
-                    "Sono uno schifo. Davvero.",
-                    "Non mi riconosco più",
-                    "Che delusione",
-                    "Mi odio. Così, a prima vista",
-                ]
-                self.say_fede(random.choice(msgs))
-            else:
-                msgs = [
-                    "Accettabile. Vado avanti",
-                    "Poteva andare peggio",
-                    "Non è male, dai",
-                    "Mi piaccio oggi. Strano",
-                ]
-                self.say_fede(random.choice(msgs))
-            return
-
-        # === FOOD / COOKING ===
         if action == "FRIDGE_EAT":
             if data is None:
-                return
-            idx = int(str(data))
+                return True
+            idx = _parse_int_payload(data)
+            if idx is None:
+                return True
             if idx < 0 or idx >= len(self.fridge.items):
                 self.say_fede("Non trovo niente")
-                return
+                return True
             it = self.fridge.items.pop(idx)
             self._eat_food_item(it)
-            return
+            return True
 
         if action == "PANTRY_EAT":
             if data is None:
-                return
-            idx = int(str(data))
+                return True
+            idx = _parse_int_payload(data)
+            if idx is None:
+                return True
             if idx < 0 or idx >= len(self.pantry.items):
                 self.say_fede("Non trovo niente")
-                return
+                return True
             it = self.pantry.items.pop(idx)
             self._eat_food_item(it)
-            return
+            return True
 
         if action == "TAKE_COOKED_PLATE":
-            """Prendi il piatto cotto dal piano cottura"""
             if not self.cooking.is_cooking or not self.cooking.cooking_item:
                 self.say_fede("Non c'è niente da prendere")
-                return
+                return True
 
             elapsed = self.time.minutes - self.cooking.start_time_game_min
             if elapsed < 10.0:
                 self.say_fede("Non è ancora pronto!")
-                return
+                return True
 
             if elapsed >= 20.0:
                 self.say_fede("È bruciato! Non lo posso mangiare.")
-                return
+                return True
 
-            # Piatto è pronto e buono
             cooked_item = self.cooking.cooking_item
             self.cooking.is_cooking = False
             self.cooking.cooking_item = None
 
-            # Reset dei flag di pop-up
             if hasattr(self.cooking, "_pop_up_ready_shown"):
                 delattr(self.cooking, "_pop_up_ready_shown")
             if hasattr(self.cooking, "_pop_up_burnt_shown"):
                 delattr(self.cooking, "_pop_up_burnt_shown")
 
-            # Salva il piatto in una variabile temporanea per il dialogo
             self._temp_cooked_item = cooked_item
 
-            # Mostra scelta: mangia o metti in frigo
             choices = [
                 Choice("Mangia", "PICK_COOKED_EAT"),
                 Choice("Metti in frigo", "PICK_COOKED_STORE"),
             ]
             self.say("Piatto Cotto", [self.fede.voice("Cosa faccio del piatto?")], choices)
-            return
+            return True
 
         if action == "PICK_COOKED_EAT":
             if not hasattr(self, "_temp_cooked_item"):
-                return
+                return True
             cooked_item = self._temp_cooked_item
             self.dialogue.close()
             self._eat_food_item(cooked_item)
-            self.cooking.add_dirt(1)  # Piano cottura si sporca
+            self.cooking.add_dirt(1)
             delattr(self, "_temp_cooked_item")
-            return
+            return True
 
         if action == "PICK_COOKED_STORE":
             if not hasattr(self, "_temp_cooked_item"):
-                return
+                return True
             cooked_item = self._temp_cooked_item
             self.fridge.items.insert(0, cooked_item)
             self.say_fede(f"Ho messo {cooked_item.name} in frigo")
-            self.cooking.add_dirt(1)  # Piano cottura si sporca
+            self.cooking.add_dirt(1)
             delattr(self, "_temp_cooked_item")
-            return
+            return True
 
         if action == "FRIDGE_MENU_EAT":
-            """Mostra gli alimenti commestibili nel frigo"""
             if not self.fridge.items:
                 if not self.rare.seen("rare_fridge_empty_first"):
                     self.rare.mark("rare_fridge_empty_first")
                     self.queue_popup("Federica", [self.fede.voice("Ok. È vuoto davvero")])
                 self.say_fede("Il frigo è vuoto")
-                return
+                return True
 
             fridge_eat_choices: list[Choice] = []
             for idx, it in enumerate(self.fridge.items):
-                # Mostra solo cibi che non sono raw (piatti già cotti) o ingredienti commestibili crudi
                 if not it.is_raw or it.name in RAW_EDIBLE_INGREDIENTS:
                     q = it.effective_quality(self.time.minutes)
                     qlab = ["bassa", "media", "alta"][q]
@@ -3550,37 +3880,37 @@ class Game(MenuAndSystemDelegatesMixin, AnimationMixin, PersistenceMixin, GameEn
                         Choice(f"{it.name} ({qlab}){owner_label}", "FRIDGE_EAT_ITEM", idx)
                     )
 
-            if not choices:
+            if not fridge_eat_choices:
                 self.say_fede("Non c'è nulla di commestibile")
-                return
+                return True
 
-            choices.append(Choice("Indietro", "FRIDGE_MENU_BACK"))
-            self.say("Mangia", ["Cosa scegli?"], choices)
-            return
+            fridge_eat_choices.append(Choice("Indietro", "FRIDGE_MENU_BACK"))
+            self.say("Mangia", ["Cosa scegli?"], fridge_eat_choices)
+            return True
 
         if action == "FRIDGE_EAT_ITEM":
             if data is None:
-                return
-            idx = int(str(data))
+                return True
+            idx = _parse_int_payload(data)
+            if idx is None:
+                return True
             if idx < 0 or idx >= len(self.fridge.items):
                 self.say_fede("Non riesco a prenderlo")
-                return
+                return True
             it = self.fridge.items.pop(idx)
             self._eat_food_item(it)
-            return
+            return True
 
         if action == "FRIDGE_MENU_COOK":
-            """Mostra opzioni di cottura: Spadella o Ricetta"""
             cook_method_choices: list[Choice] = [
                 Choice("Spadella", "FRIDGE_MENU_COOK_PAN"),
                 Choice("Ricetta", "FRIDGE_MENU_COOK_RECIPE"),
                 Choice("Indietro", "FRIDGE_MENU_BACK"),
             ]
             self.say("Cucina", ["Che cosa fai?"], cook_method_choices)
-            return
+            return True
 
         if action == "FRIDGE_MENU_COOK_PAN":
-            """Mostra ingredienti cucinabili in spadella (Pollo, Carne)"""
             pan_cook_choices: list[Choice] = []
             cookable_ingredients = ["Pollo", "Carne Bovina", "Uova (6)"]
 
@@ -3593,28 +3923,26 @@ class Game(MenuAndSystemDelegatesMixin, AnimationMixin, PersistenceMixin, GameEn
 
             if not pan_cook_choices:
                 self.say_fede("Non hai ingredienti per la spadella")
-                return
+                return True
 
-            choices.append(Choice("Indietro", "FRIDGE_MENU_BACK"))
-            self.say("Spadella", ["Cosa cucini?"], choices)
-            return
+            pan_cook_choices.append(Choice("Indietro", "FRIDGE_MENU_BACK"))
+            self.say("Spadella", ["Cosa cucini?"], pan_cook_choices)
+            return True
 
-        if action == "FRIDGE_COOK_PAN_START":
+        if "FRIDGE_COOK_PAN_START" in aliases:
             if not isinstance(data, str):
-                return
+                return True
             ing_name = data
             self.dialogue.close()
             self._cook_pan_item(ing_name)
-            return
+            return True
 
         if action == "FRIDGE_MENU_COOK_RECIPE":
-            """Mostra ricette disponibili"""
             self.dialogue.close()
             self.show_recipes_menu()
-            return
+            return True
 
         if action == "FRIDGE_MENU_BACK":
-            """Torna al menù principale del frigo"""
             self.dialogue.close()
             if self.fede.body and self.objects:
                 frigo = next((o for o in self.objects if o["id"] == "frigo"), None)
@@ -3626,17 +3954,14 @@ class Game(MenuAndSystemDelegatesMixin, AnimationMixin, PersistenceMixin, GameEn
                         frigo["rect"].height + 100,
                     )
                 ):
-                    # Ritorna al menù frigo
                     self.handle_object_interaction("frigo")
-            return
+            return True
 
         if action == "FRIDGE_MENU_STORE":
-            """Mostra ingredienti in inventario da posare nel frigo"""
             if not self.fede.inventory:
                 self.say_fede("Non ho niente in mano")
-                return
+                return True
 
-            # Filtra solo FoodItem, non oggetti come chiavi o portafoglio
             food_items = [
                 (idx, item)
                 for idx, item in enumerate(self.fede.inventory)
@@ -3645,7 +3970,7 @@ class Game(MenuAndSystemDelegatesMixin, AnimationMixin, PersistenceMixin, GameEn
 
             if not food_items:
                 self.say_fede("Non ho ingredienti in mano")
-                return
+                return True
 
             store_choices: list[Choice] = []
             for idx, item in food_items:
@@ -3665,106 +3990,107 @@ class Game(MenuAndSystemDelegatesMixin, AnimationMixin, PersistenceMixin, GameEn
                     Choice(f"Posiziona {item.name}{owner_label}", "INVENTORY_STORE_FRIDGE", idx)
                 )
 
-            choices.append(Choice("Indietro", "FRIDGE_MENU_BACK"))
-            self.say("Posiziona nel frigo", ["Quale ingrediente?"], choices)
-            return
+            store_choices.append(Choice("Indietro", "FRIDGE_MENU_BACK"))
+            self.say("Posiziona nel frigo", ["Quale ingrediente?"], store_choices)
+            return True
 
         if action == "FRIDGE_TAKE":
             if data is None:
-                return
-            idx = int(str(data))
+                return True
+            idx = _parse_int_payload(data)
+            if idx is None:
+                return True
             if idx < 0 or idx >= len(self.fridge.items):
                 self.say_fede("Non riesco a prenderlo")
-                return
+                return True
             it = self.fridge.items.pop(idx)
             self.fede.inventory.append(it)
             self.say_fede(f"Ho preso {it.name}")
-            return
+            return True
 
         if action == "INVENTORY_STORE_FRIDGE":
             if data is None:
-                return
-            idx = int(cast(int, data))
+                return True
+            idx = _parse_int_payload(data)
+            if idx is None:
+                return True
             if idx < 0 or idx >= len(self.fede.inventory):
                 self.say_fede("Non c'è niente")
-                return
+                return True
             it = self.fede.inventory[idx]
 
-            # Blocca gli oggetti non commestibili (Item) - solo FoodItem nel frigo
             if not isinstance(it, FoodItem):
                 self.say_fede(f"Non puoi mettere {it.name} nel frigo!")
-                return
+                return True
 
             self.fede.inventory.pop(idx)
             self.fridge.items.append(it)
             self.say_fede(f"Ho rimesso in frigo {it.name}")
-            return
+            return True
 
         if action == "STOVE_COOK":
             if not isinstance(data, str):
-                return
+                return True
             recipe_name = data
             self.dialogue.close()
             self._cook_on_stove(recipe_name)
-            return
+            return True
 
         if action == "SHOW_MISSING_INGREDIENTS":
             if not isinstance(data, str):
-                return
+                return True
             recipe_name = data
             missing = self._get_missing_ingredients(recipe_name)
             missing_str = ", ".join(missing)
             self.say_fede(f"Non puoi :( Mancano: {missing_str}")
-            return
+            return True
 
         if action == "EAT_COOKED":
             if not isinstance(data, FoodItem):
-                return
+                return True
             cooked_item = data
             self.dialogue.close()
             self._eat_food_item(cooked_item)
-            return
+            return True
 
         if action == "STORE_COOKED":
             if not isinstance(data, FoodItem):
-                return
+                return True
             cooked_item = data
             self.fridge.items.insert(0, cooked_item)
             self.say_fede(f"Ho messo {cooked_item.name} in frigo")
-            return
+            return True
 
-        if action == "SHOW_RECIPES":
+        if "SHOW_RECIPES" in aliases:
             self.show_recipes_menu()
-            return
+            return True
 
         if action == "SHOW_RECIPE_INGREDIENTS":
             if not isinstance(data, str):
-                return
+                return True
             recipe_name = data
             self.show_recipe_ingredients(recipe_name)
-            return
+            return True
 
-        if action == "COOK_RECIPE":
+        if "COOK_RECIPE" in aliases:
             if not isinstance(data, str):
-                return
+                return True
             recipe_name = data
             self.select_recipe_ingredients(recipe_name)
-            return
+            return True
 
         if action == "RECIPE_SELECT_START":
             if not isinstance(data, str):
-                return
+                return True
             recipe_name = data
-            # Inizia selezione manuale ingredienti
             self._recipe_ingredients_selector(recipe_name)
-            return
+            return True
 
         if action == "RECIPE_SELECT_ING":
             if not isinstance(data, tuple) or len(data) != 3:
-                return
+                return True
             recipe_name, ing_name, qty_needed = cast(tuple[str, str, int], data)
 
-            # Aggiorna lo stato della selezione
             if hasattr(self, "_recipe_selector_state"):
                 from typing import cast as type_cast
 
@@ -3777,42 +4103,50 @@ class Game(MenuAndSystemDelegatesMixin, AnimationMixin, PersistenceMixin, GameEn
                     state["selected_ingredients"] = selected
                     state["current_idx"] = int(type_cast(int, state.get("current_idx", 0))) + 1
                     self._recipe_ingredients_selector(recipe_name)
-            return
+            return True
 
         if action == "SELECT_RECIPE_INGREDIENTS":
             if not isinstance(data, str):
-                return
+                return True
             recipe_name = data
-            # Apri selezione manuale ingredienti
             self._recipe_ingredients_selector(recipe_name)
-            return
+            return True
 
-        # === DELIVERY / STORAGE ===
+        return False
+
+    def _resolve_delivery_storage_actions(self, action: str, data: object | None) -> bool:
+        if action == "DELIVERY_PICKUP":
+            # Route citofono action to the same door pickup flow used by world interaction.
+            self.dialogue.close()
+            self.interact("porta")
+            return True
+
         if action == "DELIVERY_EAT_NOW":
             if not isinstance(data, FoodItem):
-                return
+                return True
             delivery_item = data
             if self.delivery.active and self.delivery.arrived and (not self.delivery.lost):
                 self.delivery.picked_up = True
                 self.delivery.active = False
+            self.dialogue.close()
             wait = max(0.0, self.real_elapsed - self.delivery.arrived_at_real)
             self.fede.add_frustrazione(-0.10 if wait < 2.0 else -0.05)
             self._eat_food_item(delivery_item)
-            return
+            return True
 
         if action == "DELIVERY_OPEN_PACCO":
             if not isinstance(data, str):
-                return
+                return True
             item_name = data
             if self.delivery.active and self.delivery.arrived and (not self.delivery.lost):
                 self.delivery.picked_up = True
                 self.delivery.active = False
             self._apply_altro_delivery_effect(item_name)
-            return
+            return True
 
         if action == "SPESA_STORE_ITEM":
             if not isinstance(data, tuple) or len(data) != 3:
-                return
+                return True
             item_name, qty, chosen_storage = cast(tuple[str, int, str], data)
             correct_storage = FOOD_STORAGE_LOCATIONS.get(item_name, "fridge")
 
@@ -3825,10 +4159,10 @@ class Game(MenuAndSystemDelegatesMixin, AnimationMixin, PersistenceMixin, GameEn
             # Check space limits before adding
             if chosen_storage == "fridge" and len(self.fridge.items) + qty > 15:
                 self.say_fede("Hai finito lo spazio in frigo! Butta qualcosa prima")
-                return
-            elif chosen_storage == "pantry" and len(self.pantry.items) + qty > 15:
+                return True
+            if chosen_storage == "pantry" and len(self.pantry.items) + qty > 15:
                 self.say_fede("Hai finito lo spazio in dispensa! Butta qualcosa prima")
-                return
+                return True
 
             # Crea gli FoodItem per la quantità
             for _ in range(qty):
@@ -3854,211 +4188,35 @@ class Game(MenuAndSystemDelegatesMixin, AnimationMixin, PersistenceMixin, GameEn
             # Passa al prossimo ingrediente
             self.delivery.spesa_current_index += 1
             self._organize_spesa_minigame()
-            return
+            return True
 
         if action == "DELIVERY_STORE_FRIDGE":
             if not isinstance(data, FoodItem):
-                return
+                return True
             fridge_storage_item = data
             if self.delivery.active and self.delivery.arrived and (not self.delivery.lost):
                 self.delivery.picked_up = True
                 self.delivery.active = False
 
-            # Determine where to store based on item's correct_storage location
+            self.dialogue.close()
             stored_item = fridge_storage_item
-            if stored_item.correct_storage == "pantry":
-                # Check pantry space limit (15 items max)
-                if len(self.pantry.items) >= 15:
-                    self.say_fede("Hai finito lo spazio in dispensa! Butta qualcosa")
-                    return
-                stored_item.stored_in_fridge = False
-                self.pantry.items.insert(0, stored_item)
-                self.say_fede("Lo metto in dispensa. Al sicuro dal freddo")
-            else:
-                # Check fridge space limit (15 items max)
-                if len(self.fridge.items) >= 15:
-                    self.say_fede("Hai finito lo spazio in frigo! Butta qualcosa")
-                    return
-                stored_item.stored_in_fridge = True
-                self.fridge.items.insert(0, stored_item)
-                self.say_fede("Lo metto in frigo. Rimando come se fossi una persona sana")
+            # DELIVERY_STORE_FRIDGE deve rispettare sempre la scelta esplicita del giocatore.
+            if len(self.fridge.items) >= 15:
+                self.say_fede("Hai finito lo spazio in frigo! Butta qualcosa")
+                return True
+            stored_item.stored_in_fridge = True
+            self.fridge.items.insert(0, stored_item)
+            self.say_fede("Lo metto in frigo. Rimando come se fossi una persona sana")
 
             self.fede.add_frustrazione(-0.02)
-            return
+            return True
 
-        # === REST ===
-        if action == "WAIT":
-            if data is None:
-                return
-            mins = int(str(data))
-            self.time.minutes += mins
-            while self.time.minutes >= 1440:
-                self.time.minutes -= 1440
-                self.time.day = (self.time.day + 1) % 7
-                self.fede.needs.meals_today = 0.0
-                self.fede.needs.sleep_today_hours = 0.0
-                self.time.last_forced_event_at_game_min = self.time.minutes
-            self.fede.add_frustrazione(-mins * 0.001)  # Rilassarsi riduce frustrazione
-            self.dialogue.close()
+        return False
 
-            # Personalized message based on duration
-            if mins >= 60:
-                msg = self.fede.voice("Un'ora. La testa fa meno rumore. Poco, ma aiuta.")
-            else:
-                msg = self.fede.voice("Quindici minuti. Il peso scende. Per un attimo.")
-            self.queue_popup("Divano", [msg])
-            return
+    def _resolve_outdoor_misc_actions(self, action: str, data: object | None) -> bool:
+        aliases = action_aliases(action)
 
-        if action == "DIVANO_REST":
-            if data is None:
-                return
-            mins = int(str(data))
-            self.time.minutes += mins
-            while self.time.minutes >= 1440:
-                self.time.minutes -= 1440
-                self.time.day = (self.time.day + 1) % 7
-                self.fede.needs.meals_today = 0.0
-                self.fede.needs.sleep_today_hours = 0.0
-                self.time.last_forced_event_at_game_min = self.time.minutes
-            self.fede.add_frustrazione(-mins * 0.0015)  # Riposare riduce frustrazione
-            self.dialogue.close()
-
-            if mins >= 60:
-                msg = self.fede.voice("Un'ora. La testa fa meno rumore. Poco, ma aiuta.")
-            else:
-                msg = self.fede.voice("Quindici minuti. Il peso scende. Per un attimo.")
-            self.queue_popup("Divano", [msg])
-            return
-
-        if action == "DIVANO_TV":
-            # Mostra menu TV con canali disponibili
-            choices = [
-                Choice("Notizie", "TV_NEWS"),
-                Choice("Lotto", "TV_LOTTO"),  # Sempre disponibile per testing
-                Choice("Canale 1 (Palinsesto)", "TV_CHANNEL", 1),
-                Choice("Canale 2 (Palinsesto)", "TV_CHANNEL", 2),
-                Choice("Canale 3 (Palinsesto)", "TV_CHANNEL", 3),
-                Choice("Usa StreamPlus", "TV_STREAMPLUS"),
-            ]
-
-            # Add Affari Tuoi if show is on air (20:30-21:20)
-            if self.affari_tuoi_system.is_show_on_air():
-                choices.append(Choice("Affari Tuoi", "TV_AFFARI_TUOI"))
-
-            choices.append(Choice("Zapping (scrolla)", "TV_ZAPPING"))
-            choices.append(Choice("Spegni", "CLOSE"))
-
-            self.say(
-                "TV",
-                [self.fede.voice("Accendo la TV. Vediamo cosa c'è.")],
-                choices,
-            )
-            return
-
-        if action == "DIVANO_MUSIC":
-            self.dialogue.close()
-            self.time.minutes += 18
-            while self.time.minutes >= 1440:
-                self.time.minutes -= 1440
-                self.time.day = (self.time.day + 1) % 7
-                self.fede.needs.meals_today = 0.0
-                self.fede.needs.sleep_today_hours = 0.0
-                self.time.last_forced_event_at_game_min = self.time.minutes
-
-            # Musica ha sempre effetto positivo
-            self.fede.add_frustrazione(-0.07)
-            msgs = [
-                "Musica. Il silenzio sparisce",
-                "Canzoni. Qualcuno capisce. Un poco",
-                "Note. Il battito rallenta",
-                "Ritmo. La mente respira",
-            ]
-            self.say_fede(random.choice(msgs))
-            return
-
-        if action == "SLEEP":
-            if data is None:
-                return
-            hours = int(str(data))
-            minutes_slept = hours * 60
-
-            # Mostra riassunto giornata prima di dormire (solo se dormi ≥4 ore)
-            if hours >= 4:
-                self._show_day_summary()
-
-            # Durante il sonno i bisogni decadono a metà velocità
-            self.needs_system.update_needs(minutes_slept * 0.5)
-
-            start_day = self.time.day
-            start_minutes = self.time.minutes
-
-            self.time.minutes += minutes_slept
-            while self.time.minutes >= 1440:
-                self.time.minutes -= 1440
-                self.time.day = (self.time.day + 1) % 7
-                self.fede.needs.meals_today = 0.0
-                self.fede.needs.sleep_today_hours = 0.0
-                self.time.last_forced_event_at_game_min = self.time.minutes
-
-            end_day = self.time.day
-            end_minutes = self.time.minutes
-            self._process_lottery_draws_between(start_day, start_minutes, end_day, end_minutes)
-            self.fede.add_sleep(hours)
-            self.fede.add_frustrazione(-0.05 * hours)  # Dormi riduce frustrazione
-            self.dialogue.close()
-            self.delivery_system.miss_delivery_due_to_sleep()
-
-            # Autosave notturno (solo se dormi ≥4 ore)
-            if hours >= 4:
-                self._save_game(0)  # Slot 1 autosave
-
-            # Personalized message based on sleep duration
-            if hours >= 8:
-                msg = self.fede.voice("Otto ore. Mi sento quasi umana. Quasi.")
-            elif hours >= 4:
-                msg = self.fede.voice("Quattro ore. Non è niente, ma è qualcosa.")
-            else:
-                msg = self.fede.voice(
-                    "Un'ora. Un respiro. Quando torno a stare qui, sappi che è colpa tua."
-                )
-            self.queue_popup("Letto", [msg])
-
-            if (
-                is_night(self.time.minutes)
-                and hours >= 8
-                and self.fede.needs.frustrazione > 1.2
-                and (not self.rare.seen("rare_insomnia_first"))
-            ):
-                self.rare.mark("rare_insomnia_first")
-                self.queue_popup("Federica", [self.fede.voice("Mi giro e mi rigiro. Non parte")])
-            return
-
-        # === MISC / OTHER ===
-        if action == "CLEAN_COOKING_PAN":
-            """Pulisci il piano cottura"""
-            if self.cooking.dirt_points == 0:
-                self.say_fede("È già pulito")
-                return
-
-            self.cooking.clean()
-            self.dialogue.close()
-            self.say_fede("Ho pulito il piano cottura. Ora brilla")
-            return
-
-        if action == "THROW_BURNT_FOOD":
-            """Butta il cibo bruciato"""
-            if data is None:
-                return
-            idx = int(str(data))
-            if idx < 0 or idx >= len(self.fede.inventory):
-                self.say_fede("Non trovo il cibo bruciato")
-                return
-            inv_item = self.fede.inventory.pop(idx)
-            self.dialogue.close()
-            self.say_fede(f"Butto {inv_item.name}. Che peccato... o forse no")
-            return
-
-        if action == "EXIT_DOOR":
+        if "EXIT_DOOR" in aliases:
             # Menu uscita: palestra, corsa, passeggiata, etc.
             choices = []
 
@@ -4078,19 +4236,19 @@ class Game(MenuAndSystemDelegatesMixin, AnimationMixin, PersistenceMixin, GameEn
                 [self.fede.voice("Dove vado?")],
                 choices,
             )
-            return
+            return True
 
         if action == "EXIT_DOOR_GYM_BUY":
             # Buy gym membership
             success, msg = self.gym_system.buy_membership(game_day=self.time.day)
             self.say_fede(msg, [Choice("Chiudi", "CLOSE")])
-            return
+            return True
 
         if action == "EXIT_DOOR_GYM":
             # Show gym activity menu
             if not self.gym_system.membership.is_active:
                 self.say_fede("Non ho l'abbonamento alla palestra!", [Choice("Chiudi", "CLOSE")])
-                return
+                return True
 
             activities = list(self.gym_system.available_activities.values())
             choices = []
@@ -4099,7 +4257,6 @@ class Game(MenuAndSystemDelegatesMixin, AnimationMixin, PersistenceMixin, GameEn
             cardio_acts = [a for a in activities if a.activity_type.name == "CARDIO"]
             strength_acts = [a for a in activities if a.activity_type.name == "STRENGTH"]
             flex_acts = [a for a in activities if a.activity_type.name == "FLEXIBILITY"]
-            # sport_acts = [a for a in activities if a.activity_type.name == "SPORTS"]  # UNUSED
 
             # Add first few options from each category
             for act in cardio_acts[:3]:
@@ -4122,11 +4279,11 @@ class Game(MenuAndSystemDelegatesMixin, AnimationMixin, PersistenceMixin, GameEn
                 [self.fede.voice("Sono in palestra. Cosa faccio?")],
                 choices,
             )
-            return
+            return True
 
         if action == "GYM_ACTIVITY":
             if not isinstance(data, str):
-                return
+                return True
             activity_name = data
             success, msg = self.gym_system.do_activity(
                 activity_name=activity_name, game_day=self.time.day
@@ -4148,13 +4305,13 @@ class Game(MenuAndSystemDelegatesMixin, AnimationMixin, PersistenceMixin, GameEn
                     self.say_fede(f"{msg} Torno a casa.", [Choice("Chiudi", "CLOSE")])
             else:
                 self.say_fede(msg, [Choice("Chiudi", "CLOSE")])
-            return
+            return True
 
         if action == "EXIT_DOOR_RUN":
             # Free outdoor run (30 min, less effective than gym)
             if self.fede.needs.hunger_level() < 0.3:
                 self.say_fede("Ho troppo fame per correre!", [Choice("Chiudi", "CLOSE")])
-                return
+                return True
 
             # Simple run: costs energy, gives health, reduces frustration
             self.time.minutes += 30.0
@@ -4175,7 +4332,7 @@ class Game(MenuAndSystemDelegatesMixin, AnimationMixin, PersistenceMixin, GameEn
                 ),
                 [Choice("Chiudi", "CLOSE")],
             )
-            return
+            return True
 
         if action == "EXIT_DOOR_WALK":
             # Short walk (15 min, relaxing)
@@ -4197,12 +4354,12 @@ class Game(MenuAndSystemDelegatesMixin, AnimationMixin, PersistenceMixin, GameEn
                 ),
                 [Choice("Chiudi", "CLOSE")],
             )
-            return
+            return True
 
         if action == "RUMORI_CHECK":
             self.fede.add_frustrazione(-0.02)
             self.say_fede("Controllo. Niente. Però adesso lo so")
-            return
+            return True
 
         if action == "BLACKOUT_SEARCH":
             if self.blackout_timer > 0:
@@ -4210,7 +4367,7 @@ class Game(MenuAndSystemDelegatesMixin, AnimationMixin, PersistenceMixin, GameEn
                 self.say_fede("Trovo una candela. Va bene così")
             else:
                 self.say_fede("La luce è già tornata")
-            return
+            return True
 
         if action == "DISHES_CHAT":
             self.fede.add_frustrazione(0.02)
@@ -4219,13 +4376,13 @@ class Game(MenuAndSystemDelegatesMixin, AnimationMixin, PersistenceMixin, GameEn
                 [self.fede.voice("Scrivo: 'Raga, il tavolo/piatti'.")],
                 [Choice("Chiudi", "CLOSE")],
             )
-            return
+            return True
 
         if action == "DISHES_IGNORE":
             st = self.house.table_state()
             self.fede.add_frustrazione(0.06 if st == "CRUST" else 0.03)
             self.say_fede("Faccio finta di niente. Ma me la segno")
-            return
+            return True
 
         if action == "PACCO_OPEN":
             self.fede.add_frustrazione(0.02)
@@ -4234,7 +4391,7 @@ class Game(MenuAndSystemDelegatesMixin, AnimationMixin, PersistenceMixin, GameEn
                 [self.fede.voice("Solo carta. Un vuoto apposta")],
                 [Choice("Chiudi", "CLOSE")],
             )
-            return
+            return True
 
         if action == "PACCO_CHECK":
             self.fede.add_frustrazione(-0.02)
@@ -4243,22 +4400,64 @@ class Game(MenuAndSystemDelegatesMixin, AnimationMixin, PersistenceMixin, GameEn
                 [self.fede.voice("Etichetta strappata. Non è un errore")],
                 [Choice("Chiudi", "CLOSE")],
             )
-            return
+            return True
 
         if action == "FESTA_ENDURE":
             self.fede.add_frustrazione(0.06)
             self.say_fede("Mi tappo. Spero basti")
-            return
+            return True
 
         if action == "FESTA_KNOCK":
             self.fede.add_frustrazione(0.03)
             self.say_fede("Busso. E mi sento ridicola")
-            return
+            return True
 
         if action == "FESTA_ADMIN":
             self.fede.add_frustrazione(0.05)
             self.say_fede("Segnalo. E aspetto che qualcuno risponda")
+            return True
+
+        return False
+
+    # -----------------------------
+    # Actions
+    # -----------------------------
+    def _resolve_action(self, action: str, data: object | None) -> None:
+        action = str(action).upper()
+
+        # === UI / CLOSE ===
+        if action in {"CLOSE", "PHONE_CLOSE"}:
+            if self.audio_manager:
+                self.audio_manager.play("menu_close")
+            self.dialogue.close()
+            self.active_npc_dialogue = None
             return
+
+        # Risposte a dialoghi NPC
+        if action.startswith("NPC_RESPONSE_"):
+            from systems.npc_dialogue import PlayerResponse
+
+            if self.active_npc_dialogue and isinstance(data, PlayerResponse):
+                self._handle_npc_response(self.active_npc_dialogue["npc_name"], data)
+                self.active_npc_dialogue = None
+            return
+
+        resolver_chain = (
+            self._resolve_phone_and_lottery_actions,
+            self._resolve_item_and_context_actions,
+            self._resolve_media_actions,
+            self._resolve_phone_persistence_actions,
+            self._resolve_cooking_core_actions,
+            self._resolve_cooking_fridge_actions,
+            self._resolve_hygiene_actions,
+            self._resolve_rest_and_sleep_actions,
+            self._resolve_delivery_storage_actions,
+            self._resolve_outdoor_misc_actions,
+        )
+
+        for resolver in resolver_chain:
+            if resolver(action, data):
+                return
 
         self.say_fede("Non succede niente")
 
@@ -4529,6 +4728,47 @@ class Game(MenuAndSystemDelegatesMixin, AnimationMixin, PersistenceMixin, GameEn
             if system_intents:
                 self.intent_router.apply_batch(system_intents)
 
+            # Fallback: ensure player delivery arrivals trigger popups
+            if self.delivery.active and (not self.delivery.arrived) and (not self.delivery.lost):
+                current_game_total = (self.time.day * 1440.0) + self.time.minutes
+                ordered_game_total = getattr(
+                    self.delivery, "ordered_at_game_min", current_game_total
+                )
+                if current_game_total < ordered_game_total:
+                    current_game_total += 7.0 * 1440.0
+
+                elapsed_game = max(0.0, current_game_total - ordered_game_total)
+                elapsed_real = max(0.0, self.real_elapsed - self.delivery.ordered_at_real)
+                elapsed_since_order = max(elapsed_game, elapsed_real * GAME_MINUTES_PER_REAL_SECOND)
+
+                eta = getattr(self.delivery, "eta_game_min", 0.0)
+                if eta <= 0.0:
+                    eta = self.delivery.eta_real * GAME_MINUTES_PER_REAL_SECOND
+
+                logger.debug(
+                    "[DELIVERY] active=True arrived=%s elapsed=%.1f eta=%.1f",
+                    self.delivery.arrived,
+                    elapsed_since_order,
+                    eta,
+                )
+                if elapsed_since_order >= eta:
+                    self.delivery.arrived = True
+                    self.delivery.arrived_at_real = self.real_elapsed
+                    self.delivery.arrived_at_game_min = (self.time.day * 1440.0) + self.time.minutes
+                    if self.delivery.is_spesa:
+                        popup_msg = "Driiin. È arrivata una spesa alla porta."
+                    else:
+                        popup_msg = "Driiin. È arrivato un ordine da asporto alla porta."
+                    logger.debug("[DELIVERY] POPUP TRIGGERED: %s", popup_msg)
+                    self.queue_popup(
+                        "Citofono",
+                        [popup_msg],
+                        [
+                            Choice("Vai alla porta", "DELIVERY_PICKUP"),
+                            Choice("Dopo", "CLOSE"),
+                        ],
+                    )
+
             # Check hourly stats-gated events
             self._check_stats_gated_events()
 
@@ -4546,8 +4786,10 @@ class Game(MenuAndSystemDelegatesMixin, AnimationMixin, PersistenceMixin, GameEn
                 "delta_minutes": max(1, int(dt_game_minutes)),
             }
 
-            self.social_system.update(inhabitants, house_state)
-            self.dialogue_system.update_cooldowns(delta_ticks=1)
+            if self.social_system:
+                self.social_system.update(inhabitants, house_state)
+            if self.dialogue_system:
+                self.dialogue_system.update_cooldowns(delta_ticks=1)
 
             # OLD CALLS STILL HERE FOR NOW (will be removed when systems fully migrate)
             # ✅ REMOVED: self.update_weather() - Now handled by WeatherSystem Intent (Phase 7B)
@@ -4732,7 +4974,8 @@ class Game(MenuAndSystemDelegatesMixin, AnimationMixin, PersistenceMixin, GameEn
 
                     # Phone (TAB / P)
                     if e.key in (pygame.K_TAB, pygame.K_p):
-                        self.audio_manager.play("menu_open")
+                        if self.audio_manager:
+                            self.audio_manager.play("menu_open")
                         self.open_phone()
 
                     # Inventory (I)
@@ -4747,7 +4990,8 @@ class Game(MenuAndSystemDelegatesMixin, AnimationMixin, PersistenceMixin, GameEn
                     if e.key in (pygame.K_1, pygame.K_2, pygame.K_3):
                         slot = e.key - pygame.K_1
                         self._save_game(slot)
-                        self.audio_manager.play("save_game")
+                        if self.audio_manager:
+                            self.audio_manager.play("save_game")
                         self.queue_popup(
                             "Salvataggio",
                             [
@@ -4759,7 +5003,7 @@ class Game(MenuAndSystemDelegatesMixin, AnimationMixin, PersistenceMixin, GameEn
 
                     # Interact
                     if e.key == pygame.K_e:
-                        candidates = self._nearby_candidates(max_dist=200)
+                        candidates = self._nearby_candidates(max_dist=350)
                         if not candidates:
                             continue
                         if len(candidates) == 1:
@@ -4923,7 +5167,8 @@ class Game(MenuAndSystemDelegatesMixin, AnimationMixin, PersistenceMixin, GameEn
                 )
 
         # Render roommates con sprite animate (invece di cerchi)
-        self.npc_system.render(self.screen)
+        if self.npc_system:
+            self.npc_system.render(self.screen)
 
         # DEBUG: Mostra cerchio di interazione quando vicino a NPC
         body = self.fede.body

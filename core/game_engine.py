@@ -6,6 +6,7 @@ import random
 from typing import TYPE_CHECKING, Any, cast
 
 if TYPE_CHECKING:
+    from audio_manager import AudioManager
     from systems.cooking import CookingSystem
 
 from typing import Any as _Any
@@ -83,6 +84,16 @@ class GameEngine:
             pygame.mixer.init()
         except Exception:
             logger.exception("Audio init failed, continuing without audio", exc_info=True)
+        # Create a safe, disabled audio manager by default (avoids AttributeError
+        # when audio subsystem is not available). Systems may replace this
+        # with an enabled AudioManager later if desired.
+        self.audio_manager: AudioManager | None = None
+        try:
+            from audio_manager import AudioManager as _AudioManager
+
+            self.audio_manager = _AudioManager(enabled=False)
+        except Exception:
+            self.audio_manager = None
 
         pygame.display.set_caption(
             f"Convivio - Livello {self.selected_level}: {self.current_level.location_name}"
@@ -335,20 +346,24 @@ class GameEngine:
             from models.gym import GymSystem
             from models.hospital import HospitalSystem
             from systems.affari_tuoi import AffariTuoiSystem
+            from systems.cooking import CookingSystem
             from systems.delivery import DeliverySystem
             from systems.events import EventsSystem
             from systems.health import HealthSystem
             from systems.house import HouseSystem
             from systems.needs import NeedsSystem
+            from systems.news import NewsSystem
             from systems.npc import NPCSystem
             from systems.weather import WeatherSystem
 
             self.menu_handler = MenuHandler(self)  # type: ignore[arg-type]
+            self.news_system = NewsSystem()
             self.news_handler = NewsHandler(self)  # type: ignore[arg-type]
             self.lottery_handler = LotteryHandler(self)  # type: ignore[arg-type]
             self.delivery_system = DeliverySystem(self)  # type: ignore[arg-type]
             self.delivery_handler = self.delivery_system
             self.house_system = HouseSystem(self)  # type: ignore[arg-type]
+            self.cooking_system = CookingSystem(cast(_Any, self))
             # Systems expect a Game-like object; cast to Any to satisfy differing annotations
             self.needs_system = NeedsSystem(cast(_Any, self))
             self.weather_system = WeatherSystem(cast(_Any, self))
@@ -367,10 +382,13 @@ class GameEngine:
             # Register systems with systems_registry for Intent-based updates
             self.systems_registry.register("delivery", self.delivery_system, priority=10)
             self.systems_registry.register("house", self.house_system, priority=20)
+            self.systems_registry.register("cooking", self.cooking_system, priority=25)
             self.systems_registry.register("needs", self.needs_system, priority=30)
             self.systems_registry.register("weather", self.weather_system, priority=40)
             self.systems_registry.register("events", self.events_system, priority=50)
             self.systems_registry.register("health", self.health_system, priority=60)
+            # Register NPC system so it receives Intent-based updates (Phase 7G)
+            self.systems_registry.register("npc", self.npc_system, priority=70)
 
         except Exception as e:
             logger.exception("Failed to initialize some subsystems: %s", e, exc_info=True)

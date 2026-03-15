@@ -195,22 +195,75 @@ class SaveManager:
         Returns:
             Dictionary representing game state
         """
-        # TODO: Implement actual serialization logic
-        # For now, placeholder that captures key state
+
+        def serialize_food_item(item: Any) -> dict[str, Any]:
+            return {
+                "name": getattr(item, "name", ""),
+                "nutrition": float(getattr(item, "nutrition", 0.0) or 0.0),
+                "created_game_min": float(getattr(item, "created_game_min", 0.0) or 0.0),
+                "base_quality": int(getattr(item, "base_quality", 1) or 1),
+                "source": getattr(item, "source", "unknown"),
+                "stored_in_fridge": bool(getattr(item, "stored_in_fridge", False)),
+                "correct_storage": getattr(item, "correct_storage", "fridge"),
+                "correct_ingredients": bool(getattr(item, "correct_ingredients", True)),
+                "is_raw": bool(getattr(item, "is_raw", False)),
+                "is_hot": bool(getattr(item, "is_hot", False)),
+                "owner": getattr(item, "owner", None),
+            }
+
+        def serialize_inventory(container: Any) -> list[dict[str, Any]]:
+            items = getattr(container, "items", []) if container else []
+            return [serialize_food_item(item) for item in items]
+
+        bank = getattr(game, "bank", None)
+        lottery = getattr(game, "lottery", None)
+        delivery = getattr(game, "delivery", None)
+        time_state = getattr(game, "time", None)
+        fede = getattr(game, "fede", None)
+        fede_needs = getattr(fede, "needs", None) if fede else None
+
         return {
             "time": {
-                "minutes": game.time.minutes,
-                "day": game.time.day,
+                "minutes": float(getattr(time_state, "minutes", 0.0) or 0.0),
+                "day": int(getattr(time_state, "day", 0) or 0),
             },
             "fede": {
+                "name": getattr(fede, "name", ""),
                 "needs": {
-                    "meals_today": game.fede.needs.meals_today,
-                    "sleep_today_hours": game.fede.needs.sleep_today_hours,
-                    "frustrazione": game.fede.needs.frustrazione,
-                    "hygiene_today": game.fede.needs.hygiene_today,
-                    "bathroom_today": game.fede.needs.bathroom_today,
+                    "meals_today": int(getattr(fede_needs, "meals_today", 0) or 0),
+                    "sleep_today_hours": float(
+                        getattr(fede_needs, "sleep_today_hours", 0.0) or 0.0
+                    ),
+                    "frustrazione": float(getattr(fede_needs, "frustrazione", 0.0) or 0.0),
+                    "hygiene_today": float(getattr(fede_needs, "hygiene_today", 0.0) or 0.0),
+                    "bathroom_today": float(getattr(fede_needs, "bathroom_today", 0.0) or 0.0),
                 },
             },
+            "bank": {
+                "saldo": float(getattr(bank, "saldo", 0.0) or 0.0),
+            },
+            "lottery": {
+                "tickets": int(getattr(lottery, "tickets", 0) or 0),
+            },
+            "inventory": {
+                "fridge": serialize_inventory(getattr(game, "fridge", None)),
+                "pantry": serialize_inventory(getattr(game, "pantry", None)),
+            },
+            "delivery": {
+                "active": bool(getattr(delivery, "active", False)),
+                "arrived": bool(getattr(delivery, "arrived", False)),
+                "picked_up": bool(getattr(delivery, "picked_up", False)),
+                "lost": bool(getattr(delivery, "lost", False)),
+                "food": getattr(delivery, "food", None),
+                "nutrition": float(getattr(delivery, "nutrition", 0.0) or 0.0),
+                "quality": int(getattr(delivery, "quality", 1) or 1),
+                "eta_real": float(getattr(delivery, "eta_real", 0.0) or 0.0),
+            },
+            "roommates": [
+                getattr(roommate, "name", "") for roommate in getattr(game, "roommates", [])
+            ],
+            "person_wallets": getattr(game, "person_wallets", {}),
+            "person_spesa": getattr(game, "person_spesa", {}),
         }
 
     # ========================================================================
@@ -240,12 +293,12 @@ class SaveManager:
             meta = save_data.get("_meta", {})
             version = meta.get("version", "unknown")
 
-            # TODO: Implement version migration if needed
             if version != SAVE_VERSION:
                 log_warning(
                     "SaveManager",
                     f"Save version mismatch: {version} != {SAVE_VERSION}",
                 )
+                save_data = self._migrate_save(save_data, version)
 
             log_load(str(self.save_path), True, version)
             result_data: dict[str, Any] = save_data
@@ -311,6 +364,25 @@ class SaveManager:
         logger.error("No valid backup found during recovery")
         log_error("SaveManager", "No valid backup found, cannot recover")
         return None
+
+    def _migrate_save(self, data: dict[str, Any], from_version: str) -> dict[str, Any]:
+        """Migrate a save payload to the current format.
+
+        Args:
+            data: Loaded save data
+            from_version: Version string from the save metadata
+
+        Returns:
+            Updated save data compatible with SAVE_VERSION
+        """
+        migrated = dict(data)
+        meta = dict(migrated.get("_meta", {}))
+        meta["version"] = SAVE_VERSION
+        migrated["_meta"] = meta
+
+        migrated[self.checksum_key] = self._compute_checksum(migrated)
+        log_info("SaveManager", f"Migrated save {from_version} -> {SAVE_VERSION}")
+        return migrated
 
     # ========================================================================
     # Utilities

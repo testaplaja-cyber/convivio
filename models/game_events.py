@@ -57,9 +57,12 @@ class DeliveryState:
     quality: int = 1
     ordered_at_real: float = 0.0
     eta_real: float = 0.0
+    ordered_at_game_min: float = 0.0
+    eta_game_min: float = 0.0
 
     arrived: bool = False
     arrived_at_real: float = 0.0
+    arrived_at_game_min: float = 0.0
 
     picked_up: bool = False
     lost: bool = False

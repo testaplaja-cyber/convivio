@@ -7,7 +7,7 @@ from typing import TYPE_CHECKING, Any
 
 import pygame
 
-from config import DAILY_MEALS_REQUIRED, DAILY_SLEEP_REQUIRED_HOURS
+from config import DAILY_MEALS_REQUIRED, DAILY_SLEEP_REQUIRED_HOURS, REAL_SECONDS_PER_GAME_MINUTE
 from data_food import DELIVERY_MENU
 from models.intents import Intent, IntentType
 from models.utils import clamp
@@ -23,8 +23,8 @@ if TYPE_CHECKING:
 class NPCNeeds:
     """Bisogni di un NPC (simile a player Needs)."""
 
-    meals_today: float = 0.0  # Pasti consumati oggi
-    sleep_today_hours: float = 0.0  # Ore dormite oggi
+    meals_today: float = 2.0  # Pasti consumati oggi (inizia semi-sazio)
+    sleep_today_hours: float = 6.0  # Ore dormite oggi (inizia riposato)
     hygiene_today: float = 1.0  # 1.0 = pulito, 0.0 = sporco
     bathroom_today: float = 1.0  # 1.0 = no urgenza, 0.0 = urgenza massima
     last_update_min: float = 0.0  # Ultimo aggiornamento in minuti di gioco
@@ -221,6 +221,8 @@ class NPCSystem:
                 y=float(y),
                 facing=random.choice(["front", "back", "left", "right"]),
             )
+            # Initialize move_timer with random value so NPCs don't all move at once
+            npc.move_timer = random.uniform(0.5, 3.0)
             self.npc_states.append(npc)
 
             # Initialize relationship in social_system
@@ -612,12 +614,14 @@ class NPCSystem:
             List of Intent for NPC movements.
         """
         self.game = state  # Update reference
+        # Convert dt (game minutes) to real seconds for NPC timing/movement
+        dt_seconds = float(dt) * REAL_SECONDS_PER_GAME_MINUTE
         intents = []
 
         for npc_id, npc in enumerate(self.npc_states):
-            # Update cooldown timer
+            # Update cooldown timer (seconds)
             if npc.talk_cooldown > 0:
-                npc.talk_cooldown -= dt
+                npc.talk_cooldown -= dt_seconds
 
             # Random chance to want to talk (1% per frame quando cooldown scaduto)
             if npc.talk_cooldown <= 0 and not npc.want_to_talk and random.random() < 0.01:
@@ -694,7 +698,7 @@ class NPCSystem:
 
                 # Update animation while moving during actions
                 if npc.is_moving:
-                    npc.anim_timer += dt
+                    npc.anim_timer += dt_seconds
                     if npc.anim_timer > 0.1:  # 10 FPS
                         npc.anim_timer = 0.0
                         npc.frame_index = (npc.frame_index + 1) % 8
@@ -704,8 +708,8 @@ class NPCSystem:
                 # Skip random wandering while performing an action
                 continue
 
-            # Timer per decidere quando muoversi
-            npc.move_timer -= dt
+            # Timer per decidere quando muoversi (seconds)
+            npc.move_timer -= dt_seconds
 
             if npc.is_moving:
                 # Muovi verso il target con velocità costante (meno "pattinamento")
@@ -714,7 +718,7 @@ class NPCSystem:
                 distance = (dx * dx + dy * dy) ** 0.5
 
                 move_speed = 60.0  # px/sec
-                step = move_speed * dt
+                step = move_speed * dt_seconds
 
                 if distance <= step or distance == 0:
                     new_x = npc.target_x
@@ -735,7 +739,7 @@ class NPCSystem:
                     continue
 
                 # Aggiorna animazione
-                npc.anim_timer += dt
+                npc.anim_timer += dt_seconds
                 if npc.anim_timer > 0.1:  # 10 FPS
                     npc.anim_timer = 0.0
                     npc.frame_index = (npc.frame_index + 1) % 8  # 8 frame di walk

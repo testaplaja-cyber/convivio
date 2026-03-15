@@ -342,13 +342,24 @@ class IntentRouter:
                                     e,
                                     exc_info=True,
                                 )
+            else:
+                # Player delivery: notify arrival and offer immediate pickup.
+                if is_spesa:
+                    popup_msg = "Driiin. È arrivata la spesa alla porta."
                 else:
-                    if is_spesa:
-                        popup_msg = "Driiin. È arrivata una spesa alla porta."
-                    else:
-                        popup_msg = "Driiin. È arrivato un ordine da asporto alla porta."
-                    if hasattr(self.game, "queue_popup"):
-                        self.game.queue_popup("Citofono", [popup_msg])
+                    popup_msg = "Driiin. È arrivato il tuo ordine delivery."
+
+                if hasattr(self.game, "queue_popup"):
+                    from models import Choice
+
+                    self.game.queue_popup(
+                        "Citofono",
+                        [popup_msg],
+                        [
+                            Choice("Vai alla porta", "DELIVERY_PICKUP"),
+                            Choice("Dopo", "CLOSE"),
+                        ],
+                    )
 
         elif intent_type == IntentType.DELIVERY_LOST:
             owner = payload.get("owner")

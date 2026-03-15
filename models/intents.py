@@ -16,6 +16,13 @@ class IntentType(Enum):
     PHONE_SELECT_ITEM = "phone_select_item"
     PHONE_BACK = "phone_back"
 
+    # ================== PERSISTENCE ==================
+    PERSISTENCE_OPEN_SAVES = "persistence_open_saves"
+    PERSISTENCE_SAVE_SLOT = "persistence_save_slot"
+    PERSISTENCE_SAVE_CONFIRM = "persistence_save_confirm"
+    PERSISTENCE_LOAD_CONFIRM = "persistence_load_confirm"
+    PERSISTENCE_SCROLL = "persistence_scroll"
+
     # ================== DELIVERY ==================
     DELIVERY_ORDER = "delivery_order"  # payload: selection (str or tuple)
     DELIVERY_SPESA_START = "delivery_spesa_start"
@@ -106,6 +113,68 @@ class IntentType(Enum):
 
     # ================== TIME ==================
     TIME_ADVANCE = "time_advance"  # payload: game_minutes
+
+
+def intent_aliases(intent_type: Any) -> set[str]:
+    """Return normalized aliases for enum and legacy-compatible dispatch.
+
+    Includes canonical enum name/value and any temporary legacy aliases.
+    """
+    aliases: set[str] = set()
+
+    try:
+        aliases.add(str(intent_type.name).upper())
+    except Exception:
+        pass
+
+    try:
+        aliases.add(str(intent_type.value).upper())
+    except Exception:
+        pass
+
+    return aliases
+
+
+_ACTION_ALIAS_GROUPS: tuple[set[str], ...] = (
+    {"PHONE_BACK", "PHONE_OPEN"},
+    {"CLOSE", "PHONE_CLOSE"},
+    {"PHONE_SAVES", "PERSISTENCE_OPEN_SAVES"},
+    {"PHONE_SAVE_SLOT", "PERSISTENCE_SAVE_SLOT"},
+    {"PHONE_SAVE_CONFIRM", "PERSISTENCE_SAVE_CONFIRM"},
+    {"PHONE_LOAD_CONFIRM", "PERSISTENCE_LOAD_CONFIRM"},
+    {"PHONE_SCROLL", "PERSISTENCE_SCROLL"},
+    {"PHONE_ORDER", "DELIVERY_ORDER"},
+    {"SPESA_CHECKOUT", "DELIVERY_SPESA_START"},
+    {"SHOW_RECIPES", "COOKING_VIEW_RECIPES"},
+    {"COOK_RECIPE", "COOKING_COOK_RECIPE"},
+    {"FRIDGE_COOK_PAN_START", "COOKING_COOK_PAN_ITEM"},
+    {"LOTTERY_MENU", "LOTTERY_SHOW_MENU"},
+    {"LOTTERY_BUY", "LOTTERY_BUY_TICKET"},
+    {"LOTTERY_STATS", "LOTTERY_VIEW_STATS"},
+    {"LOTTERY_CHECK_DRAW", "LOTTERY_DRAW"},
+    {"NEWS_MENU", "NEWS_SHOW_MENU"},
+    {"NEWS_SPORTS", "NEWS_SHOW_SPORTS"},
+    {"NEWS_GENERAL", "NEWS_SHOW_GENERAL"},
+    {"TV_LOTTO", "TV_WATCH_LOTTO"},
+    {"TV_AFFARI_TUOI", "TV_WATCH_AFFARI_TUOI"},
+    {"TV_NEWS", "TV_WATCH_NEWS"},
+    {"GABINETTO_USE", "NEEDS_BATHROOM"},
+    {"SLEEP", "NEEDS_SLEEP"},
+    {"EXIT_DOOR", "INTERACTION_DOOR_EXIT"},
+    {"CLEAN_TABLE", "HOUSE_CLEAN_TABLE"},
+    {"WINDOW_CLEAN", "HOUSE_CLEAN_WINDOW"},
+    {"PHONE_BANK", "ECONOMY_CHECK_BALANCE"},
+    {"VIEW_PENDING", "INTERACTION_EXAMINE_DELIVERY"},
+)
+
+
+def action_aliases(action: str) -> set[str]:
+    """Return normalized action aliases for legacy action-string compatibility."""
+    key = str(action).upper()
+    for group in _ACTION_ALIAS_GROUPS:
+        if key in group:
+            return set(group)
+    return {key}
 
 
 @dataclass

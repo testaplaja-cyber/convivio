@@ -11,6 +11,7 @@ from config import (
     DELIVERY_FEE_MIN,
     DELIVERY_MEAN_REAL_SECONDS,
     DELIVERY_WAIT_REAL_SECONDS,
+    GAME_MINUTES_PER_REAL_SECOND,
     SPESA_DELIVERY_REAL_SECONDS,
 )
 from data_food import DELIVERY_MENU, PRICE_MAP
@@ -138,6 +139,10 @@ class DeliverySystem:
             self.game.delivery.quality = int(q)
             self.game.delivery.ordered_at_real = self.game.real_elapsed
             self.game.delivery.eta_real = eta
+            self.game.delivery.ordered_at_game_min = (
+                self.game.time.day * 1440.0
+            ) + self.game.time.minutes
+            self.game.delivery.eta_game_min = eta * GAME_MINUTES_PER_REAL_SECOND
 
             self.game.say(
                 "Smartphone",
@@ -156,6 +161,8 @@ class DeliverySystem:
             d.quality = int(q)
             d.ordered_at_real = self.game.real_elapsed
             d.eta_real = eta
+            d.ordered_at_game_min = (self.game.time.day * 1440.0) + self.game.time.minutes
+            d.eta_game_min = eta * GAME_MINUTES_PER_REAL_SECOND
             d.cost = total_cost
             # Append to game's pending deliveries list
             if not hasattr(self.game, "pending_deliveries"):
@@ -251,6 +258,12 @@ class DeliverySystem:
             self.game.delivery.ordered_at_real = self.game.real_elapsed
             # exact 30 game minutes converted to real seconds (no jitter)
             self.game.delivery.eta_real = SPESA_DELIVERY_REAL_SECONDS
+            self.game.delivery.ordered_at_game_min = (
+                self.game.time.day * 1440.0
+            ) + self.game.time.minutes
+            self.game.delivery.eta_game_min = (
+                SPESA_DELIVERY_REAL_SECONDS * GAME_MINUTES_PER_REAL_SECOND
+            )
             self.game.delivery.food = (
                 "Spesa (" + ", ".join(items_list[:3]) + ("..." if len(items_list) > 3 else "") + ")"
             )
@@ -283,6 +296,8 @@ class DeliverySystem:
             d.spesa_current_index = 0
             d.ordered_at_real = self.game.real_elapsed
             d.eta_real = SPESA_DELIVERY_REAL_SECONDS
+            d.ordered_at_game_min = (self.game.time.day * 1440.0) + self.game.time.minutes
+            d.eta_game_min = SPESA_DELIVERY_REAL_SECONDS * GAME_MINUTES_PER_REAL_SECOND
             if not hasattr(self.game, "pending_deliveries"):
                 self.game.pending_deliveries = []
             self.game.pending_deliveries.append(d)
@@ -308,13 +323,31 @@ class DeliverySystem:
             if not d.active or d.picked_up or d.lost:
                 return
 
-            elapsed_since_order = self.game.real_elapsed - d.ordered_at_real
+            current_game_total = (self.game.time.day * 1440.0) + self.game.time.minutes
+
+            def _elapsed_game_minutes_from(start_total: float) -> float:
+                now = current_game_total
+                if now < start_total:
+                    # Handle weekly wrap (day modulo 7)
+                    now += 7.0 * 1440.0
+                return max(0.0, now - start_total)
+
+            elapsed_game_since_order = _elapsed_game_minutes_from(
+                getattr(d, "ordered_at_game_min", current_game_total)
+            )
+            elapsed_real_since_order = max(0.0, self.game.real_elapsed - d.ordered_at_real)
+            elapsed_since_order = max(
+                elapsed_game_since_order,
+                elapsed_real_since_order * GAME_MINUTES_PER_REAL_SECOND,
+            )
 
             # Frustrazione during waiting (if late)
-            if elapsed_since_order > DELIVERY_MEAN_REAL_SECONDS and not d.arrived:
-                over = elapsed_since_order - DELIVERY_MEAN_REAL_SECONDS
+            mean_wait_game_min = DELIVERY_MEAN_REAL_SECONDS * GAME_MINUTES_PER_REAL_SECOND
+            if elapsed_since_order > mean_wait_game_min and not d.arrived:
+                over = elapsed_since_order - mean_wait_game_min
+                over_real_seconds = over / GAME_MINUTES_PER_REAL_SECOND
                 rate = 0.010 if d.hot else 0.006
-                frustrazione_delta = rate * over * 0.05
+                frustrazione_delta = rate * over_real_seconds * 0.05
                 if frustrazione_delta > 0:
                     intents.append(
                         Intent(
@@ -329,9 +362,14 @@ class DeliverySystem:
 
             # Check arrival
             if not d.arrived:
-                if elapsed_since_order >= d.eta_real:
+                eta_game_min = getattr(d, "eta_game_min", 0.0)
+                if eta_game_min <= 0.0:
+                    eta_game_min = d.eta_real * GAME_MINUTES_PER_REAL_SECOND
+
+                if elapsed_since_order >= eta_game_min:
                     d.arrived = True
                     d.arrived_at_real = self.game.real_elapsed
+                    d.arrived_at_game_min = current_game_total
                     intents.append(
                         Intent(
                             intent_type=IntentType.DELIVERY_ARRIVED,
@@ -352,9 +390,18 @@ class DeliverySystem:
                 return
 
             # After arrival: frustration for waiting at door
-            waiting_after_arrival = self.game.real_elapsed - d.arrived_at_real
+            waiting_game_after_arrival = _elapsed_game_minutes_from(
+                getattr(d, "arrived_at_game_min", current_game_total)
+            )
+            waiting_real_after_arrival = max(0.0, self.game.real_elapsed - d.arrived_at_real)
+            waiting_after_arrival = max(
+                waiting_game_after_arrival,
+                waiting_real_after_arrival * GAME_MINUTES_PER_REAL_SECOND,
+            )
+
             rate_after = 0.014 if d.hot else 0.007
-            frustrazione_delta_after = rate_after * dt
+            dt_real_seconds = dt / GAME_MINUTES_PER_REAL_SECOND
+            frustrazione_delta_after = rate_after * dt_real_seconds
             if frustrazione_delta_after > 0:
                 intents.append(
                     Intent(
@@ -368,7 +415,8 @@ class DeliverySystem:
                 )
 
             # If waits too long, delivery lost
-            if waiting_after_arrival >= DELIVERY_WAIT_REAL_SECONDS:
+            delivery_wait_game_min = DELIVERY_WAIT_REAL_SECONDS * GAME_MINUTES_PER_REAL_SECOND
+            if waiting_after_arrival >= delivery_wait_game_min:
                 intents.append(
                     Intent(
                         intent_type=IntentType.DELIVERY_LOST,
