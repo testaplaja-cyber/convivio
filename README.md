@@ -1,7 +1,7 @@
 # CONVIVIO — Lightweight Co-Living Simulation Game
 
-**Status:** ✓ Production Ready (10/10 Code Quality)  
-**Test Coverage:** 4/4 validations passing  
+**Status:** ✓ Production Ready (10/10 Code Quality)
+**Test Coverage:** 4/4 validations passing
 
 ---
 
@@ -41,10 +41,10 @@ This master validator runs 4 critical tests:
 - **Systems** (`systems/`) — Delivery, dialogue, cooking, health, etc.
 
 ### Key Features
-✓ Delivery ordering with DELIVERY_EAT_NOW/DELIVERY_STORE_FRIDGE  
-✓ NPC dialogue with affinity tracking  
-✓ Time cycle & food storage (Fridge/Pantry)  
-✓ Robust initialization with guaranteed attributes  
+✓ Delivery ordering with DELIVERY_EAT_NOW/DELIVERY_STORE_FRIDGE
+✓ NPC dialogue with affinity tracking
+✓ Time cycle & food storage (Fridge/Pantry)
+✓ Robust initialization with guaranteed attributes
 
 ---
 
@@ -70,6 +70,29 @@ Code Quality Rating:      10/10
 ---
 
 ## Development
+
+### One-command validation (recommended)
+
+Windows (PowerShell):
+```powershell
+powershell -ExecutionPolicy Bypass -File .\scripts\validate.ps1
+```
+
+Linux/macOS:
+```bash
+bash ./scripts/validate.sh
+```
+
+These scripts install dev dependencies and run: final validation, pytest, ruff, mypy.
+Use strict mode to make static checks blocking:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File .\scripts\validate.ps1 -Strict
+```
+
+```bash
+bash ./scripts/validate.sh --strict
+```
 
 ### Before Committing
 ```bash
@@ -106,6 +129,6 @@ python test_final_validation.py
 
 ---
 
-**Status:** Production Ready ✓  
-**Quality:** 10/10  
+**Status:** Production Ready ✓
+**Quality:** 10/10
 **Next:** Run `python test_final_validation.py` before any commit

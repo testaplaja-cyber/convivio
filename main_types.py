@@ -27,7 +27,13 @@ class NearbyItemCandidate(TypedDict):
     rect: "pygame.Rect"
 
 
-NearbyCandidate = NearbyObjectCandidate | NearbyItemCandidate
+class NearbyNPCCandidate(TypedDict):
+    type: Literal["npc"]
+    id: str
+    rect: None
+
+
+NearbyCandidate = NearbyObjectCandidate | NearbyItemCandidate | NearbyNPCCandidate
 
 
 class HoveredWorldItem(TypedDict):
@@ -101,3 +107,13 @@ class SavePayload(TypedDict, total=False):
     lottery: LotteryPayload
     bank: BankPayload
     news: NewsPayload
+
+
+def parse_int_payload(value: object | None) -> int | None:
+    """Best-effort conversion for action payloads carrying numeric values."""
+    if value is None:
+        return None
+    try:
+        return int(str(value))
+    except (TypeError, ValueError):
+        return None

@@ -8,6 +8,7 @@ os.environ.setdefault("SDL_AUDIODRIVER", "dummy")
 
 import logging
 import sys
+from typing import Any, cast
 
 import pytest
 
@@ -80,7 +81,7 @@ def test_delivery_lifecycle(game: Game):
     arrived = False
     for _i in range(max_iter):
         game.real_elapsed += dt
-        game.delivery_system.update(game, dt)
+        game.delivery_system.update(cast(Any, game), dt)
         if getattr(game.delivery, "arrived", False):
             arrived = True
             break

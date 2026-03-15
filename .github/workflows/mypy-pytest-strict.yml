@@ -1,10 +1,7 @@
-name: Strict type & tests
+name: Strict type & tests (Legacy Manual)
 
 on:
-  push:
-    branches: [ main ]
-  pull_request:
-    branches: [ main ]
+  workflow_dispatch:
 
 jobs:
   type-and-test:

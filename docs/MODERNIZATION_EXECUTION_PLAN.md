@@ -46,6 +46,21 @@ Legenda:
 
 ## Roadmap esecutiva (prossime implementazioni)
 
+### Fase 5 - Hardening processo (priorita' assoluta prima di feature corpose)
+
+- [~] Consolidare i workflow CI ridondanti in un solo quality gate canonico.
+- [~] Allineare toolchain locale e CI (`ruff`, `mypy`, `pytest`) con comandi unificati.
+- [~] Introdurre script locali one-shot per validazione completa (Windows/Linux).
+- [ ] Eseguire baseline completa post-hardening e congelare risultato.
+- [ ] Solo dopo baseline stabile: avvio implementazione feature corpose (`dormant`, `partial`, altre nuove feature).
+
+Definition of Done Fase 5:
+
+- Un solo percorso CI autorevole per lint/type/test.
+- Validazione locale eseguibile con un comando unico.
+- Nessuna regressione funzionale sui test correnti.
+- Feature corpose abilitate solo su base stabile.
+
 ### Fase 1 - Decomposizione del mega-dispatcher
 
 - [x] Estrarre blocco Cooking/Fridge in resolver dedicato.
@@ -140,3 +155,17 @@ In questo modo lavori creativi e sviluppo tecnico restano allineati senza chiede
 - [x] Aggiornata documentazione tecnica intent/alias/dispatch (`docs/INTENT_API.md`).
 - [x] Regressione completa eseguita dopo ogni passaggio.
 - Risultato ultimo run: `105 passed`.
+
+## Checkpoint esecuzione (15-03-2026)
+
+- [x] Rieseguita validazione master: `python test_final_validation.py` -> `4/4`.
+- [x] Rieseguita suite estesa: `python -m pytest -q` -> `106 passed`.
+- [x] Scelta strategica confermata: prima hardening manutenibilita'/processo, poi feature corpose.
+- [~] Avviato consolidamento operativo Fase 5.
+- [x] Centralizzate le TypedDict di `main.py` in `main_types.py` (ridotta duplicazione e accoppiamento).
+- [x] Centralizzato helper `parse_int_payload` in `main_types.py` con call-site aggiornati.
+- [x] Aggiunti test regressivi dedicati (`tests/test_main_refactor_regression.py`).
+- [x] Regressione strict post-refactor: `108 passed`, `ruff` clean, `mypy` clean.
+- [x] One-shot hardening su `main.py`: riorganizzazione blocco import/init/logging e normalizzazione stile con fix automatici safe.
+- [x] Allineate guardrail stile repository (`.flake8`, `setup.cfg`) per ridurre drift tra ambienti.
+- [x] Regressione strict post-hardening one-shot: `108 passed`, final validation `4/4`, `ruff` clean, `mypy` clean.

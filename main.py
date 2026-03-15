@@ -1,56 +1,10 @@
 from collections.abc import Callable
-from typing import TYPE_CHECKING, Any, Literal, Optional, TypedDict, cast
-
-if TYPE_CHECKING:
-    # TYPE_CHECKING for forward references
-    from audio_manager import AudioManager
-    from core.intent_router import IntentRouter
-    from core.resource_manager import ResourceManager
-    from core.systems_registry import SystemsRegistry
-    from game_protocol import GameProtocol
-    from models.character import Federica
-    from models.food import FridgeState, PantryState
-    from models.game_events import DeliveryState, Dialogue
-    from models.game_state import BankState, LotteryState, TimedEffect as _TimedEffect, TimeState
-    from models.intents import Intent
-    from models.meta import Character, Level
-    from systems.dialogue_system import DialogueSystem
-    from systems.news import NewsSystem
-    from systems.npc import NPCSystem
-    from systems.social_system import SocialSystem
-
-    pass
-    from typing import Protocol
-
-    class SocialMenuProtocol(Protocol):
-        is_open: bool
-
-
 import logging
 import math
 import random
 import sys
+from typing import TYPE_CHECKING, Any, Optional, Protocol, cast
 
-# `pygame` may be unavailable in CI/tests; annotate as `Any` (declared) so mypy accepts later assignment
-pygame: Any
-try:
-    import pygame as _pygame
-
-    pygame = _pygame
-except Exception:  # pygame may be unavailable in some CI/test environments
-    pygame = None
-
-# Configure unified logging early
-import logger as logcfg
-
-logcfg.configure_python_logging()
-
-# Module logger
-logger = logging.getLogger(__name__)
-
-# Import AudioManager
-
-# Import colors and constants from config
 from config import (
     BG,
     DAILY_MEALS_REQUIRED,
@@ -81,25 +35,7 @@ from config import (
     WEATHER_CHANGE_MIN_GAME_MIN,
     WINDOW_COL,
 )
-
-# Import GameEngine from core
 from core.game_engine import GameEngine
-
-# Import LEVELS from models.meta
-from models.meta import LEVELS
-
-# Lightweight stubs for UI/constants that are referenced in many places
-# Provide minimal typed defaults so mypy sees them as defined during checks.
-OBJECT_TOOLTIPS: dict[str, str] = {}
-
-NIGHT_OVERLAY_ALPHA: int = 120
-BLACKOUT_OVERLAY_ALPHA: int = 200
-
-# Timed effect: prefer the real dataclass for typing, fall back at runtime
-if TYPE_CHECKING:
-    TimedEffect = _TimedEffect
-else:
-    TimedEffect = object
 from data_food import (
     ALTRO_EFFECTS,
     ALTRO_MENU,
@@ -111,13 +47,19 @@ from data_food import (
 from game.animation import AnimationMixin
 from game.mixins import MenuAndSystemDelegatesMixin
 from game.persistence import PersistenceMixin
-
-# Import handlers
-# Import character models from models package
+import logger as logcfg
+from main_types import (
+    ActiveNPCDialogue,
+    HoveredResult,
+    NearbyCandidate,
+    SavePayload,
+    parse_int_payload,
+)
 from models.character import Item
 from models.food import FoodItem
 from models.game_events import Choice, EventContext, GameEvent
 from models.intents import action_aliases
+from models.meta import LEVELS
 from models.utils import (
     clamp,
     fmt_time,
@@ -146,113 +88,55 @@ from ui.ui_helpers import (
 )
 from utils import weighted_choice
 
-
-class ActiveNPCDialogue(TypedDict, total=False):
-    npc_name: str
-    dialogue_text: str
-    affinity_delta: float
-    frustration_delta: float
-
-
-class NearbyObjectCandidate(TypedDict):
-    type: Literal["object"]
-    id: str
-    rect: "pygame.Rect"
-
-
-class NearbyItemCandidate(TypedDict):
-    type: Literal["item"]
-    item: Item
-    rect: "pygame.Rect"
+if TYPE_CHECKING:
+    from audio_manager import AudioManager
+    from core.intent_router import IntentRouter
+    from core.resource_manager import ResourceManager
+    from core.systems_registry import SystemsRegistry
+    from game_protocol import GameProtocol
+    from models.character import Federica
+    from models.food import FridgeState, PantryState
+    from models.game_events import DeliveryState, Dialogue
+    from models.game_state import BankState, LotteryState, TimedEffect as _TimedEffect, TimeState
+    from models.intents import Intent
+    from models.meta import Character, Level
+    from systems.dialogue_system import DialogueSystem
+    from systems.news import NewsSystem
+    from systems.npc import NPCSystem
+    from systems.social_system import SocialSystem
 
 
-NearbyCandidate = NearbyObjectCandidate | NearbyItemCandidate
+class SocialMenuProtocol(Protocol):
+    is_open: bool
 
 
-class HoveredWorldItem(TypedDict):
-    id: Literal["world_item"]
-    item: Item
-    rect: "pygame.Rect"
+# `pygame` may be unavailable in CI/tests; annotate as `Any` (declared) so mypy accepts later assignment
+pygame: Any
+try:
+    import pygame as _pygame
 
+    pygame = _pygame
+except Exception:  # pygame may be unavailable in some CI/test environments
+    pygame = None
 
-HoveredResult = NearbyObjectCandidate | HoveredWorldItem
+# Configure unified logging early
+logcfg.configure_python_logging()
 
+# Module logger
+logger = logging.getLogger(__name__)
 
-def _parse_int_payload(value: object | None) -> int | None:
-    """Best-effort conversion for action payloads carrying numeric values."""
-    if value is None:
-        return None
-    try:
-        return int(str(value))
-    except (TypeError, ValueError):
-        return None
+# Lightweight stubs for UI/constants that are referenced in many places
+# Provide minimal typed defaults so mypy sees them as defined during checks.
+OBJECT_TOOLTIPS: dict[str, str] = {}
 
+NIGHT_OVERLAY_ALPHA: int = 120
+BLACKOUT_OVERLAY_ALPHA: int = 200
 
-class ItemPayload(TypedDict):
-    name: str
-    nutrition: float
-    created_game_min: float
-    base_quality: float
-    source: str
-    stored_in_fridge: bool
-    correct_storage: bool
-    correct_ingredients: bool
-
-
-class WindowPayload(TypedDict):
-    dirt: float
-    last_clean_day: int
-    wind_chain_active: bool
-    wind_chain_step: int
-    wind_chain_start_game_min: float
-
-
-class WeatherPayload(TypedDict):
-    kind: str
-    next_change_game_min: float
-
-
-class LotteryPayload(TypedDict, total=False):
-    total_spent: float
-    total_won: float
-    last_draw_day: int
-    last_draw_game_minutes: float
-    # saved entries are either legacy (day, matches, winnings)
-    # or modern (day, matches, winnings, numbers_played)
-    winning_history: list[tuple[int, int, float] | tuple[int, int, float, list[int]]]
-    number_frequency: dict[str, int]
-    # NPC ticket structure: owner name and numbers played
-    npc_tickets: list[dict[str, list[int]]]
-    tickets_by_person: dict[str, int]
-    scratch_played_by_person: dict[str, int]
-    dieci_played_by_person: dict[str, int]
-    last_processed_draw_day: int
-
-
-class BankPayload(TypedDict):
-    saldo: float
-    ultimo_movimento: str
-    history: list[tuple[str, float, str]]
-
-
-class NewsPayload(TypedDict):
-    last_sports_check_day: int
-    milan_last_result: str
-    articles: list[tuple[str, str, float]]
-
-
-class SavePayload(TypedDict, total=False):
-    slot_info: str
-    rare: dict
-    learned_recipes: list[str]
-    tv_cooking_show_today_shown: bool
-    window: WindowPayload
-    weather: WeatherPayload
-    fridge: dict[str, list[ItemPayload]]
-    pantry: dict[str, list[ItemPayload]]
-    lottery: LotteryPayload
-    bank: BankPayload
-    news: NewsPayload
+# Timed effect: prefer the real dataclass for typing, fall back at runtime
+if TYPE_CHECKING:
+    TimedEffect = _TimedEffect
+else:
+    TimedEffect = object
 
 
 class Game(MenuAndSystemDelegatesMixin, AnimationMixin, PersistenceMixin, GameEngine):
@@ -267,7 +151,7 @@ class Game(MenuAndSystemDelegatesMixin, AnimationMixin, PersistenceMixin, GameEn
     tooltip_alpha: float = 0.0
 
     # Mypy helpers: declare commonly used attributes to satisfy attribute checks
-    news_system: Optional["NewsSystem"]
+    news_system: "NewsSystem"
     audio_manager: Optional["AudioManager"]
     speed: int = 4
     social_menu: "SocialMenuProtocol"
@@ -349,7 +233,12 @@ class Game(MenuAndSystemDelegatesMixin, AnimationMixin, PersistenceMixin, GameEn
         )  # type: ignore[assignment]
 
         # 3. Ensure critical attributes exist with safe defaults
-        self.news_system = getattr(self, "news_system", None)
+        news_system = getattr(self, "news_system", None)
+        if news_system is None:
+            from systems.news import NewsSystem
+
+            news_system = NewsSystem()
+        self.news_system = cast("NewsSystem", news_system)
         self.cooking_system = getattr(self, "cooking_system", None)
         self.active_npc_dialogue = getattr(self, "active_npc_dialogue", None)
         self.attempt_steal_from_person_spesa = getattr(
@@ -2270,7 +2159,7 @@ class Game(MenuAndSystemDelegatesMixin, AnimationMixin, PersistenceMixin, GameEn
                         try:
                             owner = getattr(item, "owner", None)
                             if owner and owner != getattr(self.fede, "name", ""):
-                                owner_label = f" — di {item.owner}"
+                                owner_label = f" — di {owner}"
                         except Exception as e:
                             logger.exception(
                                 "Failed reading owner for table item %s: %s",
@@ -3004,14 +2893,14 @@ class Game(MenuAndSystemDelegatesMixin, AnimationMixin, PersistenceMixin, GameEn
             return True
 
         if action == "LOTTERY_DIECI_START_SELECTION":
-            selection = _parse_int_payload(data)
+            selection = parse_int_payload(data)
             if selection is None:
                 return True
             self.lottery_handler.dieci_start_selection(selection)
             return True
 
         if action == "LOTTERY_DIECI_PLAY":
-            stake = _parse_int_payload(data)
+            stake = parse_int_payload(data)
             self.lottery_handler.dieci_play(stake)
             return True
 
@@ -3058,7 +2947,7 @@ class Game(MenuAndSystemDelegatesMixin, AnimationMixin, PersistenceMixin, GameEn
         if action == "TV_CHANNEL":
             if data is None:
                 return True
-            channel_id = _parse_int_payload(data)
+            channel_id = parse_int_payload(data)
             if channel_id is None:
                 return True
             self._tv_show_channel(channel_id)
@@ -3067,7 +2956,7 @@ class Game(MenuAndSystemDelegatesMixin, AnimationMixin, PersistenceMixin, GameEn
         if action == "TV_SCHED_UP":
             if data is None:
                 return True
-            channel_id = _parse_int_payload(data)
+            channel_id = parse_int_payload(data)
             if channel_id is None:
                 return True
             offset_key = f"tv_schedule_offset_{channel_id}"
@@ -3079,7 +2968,7 @@ class Game(MenuAndSystemDelegatesMixin, AnimationMixin, PersistenceMixin, GameEn
         if action == "TV_SCHED_DOWN":
             if data is None:
                 return True
-            channel_id = _parse_int_payload(data)
+            channel_id = parse_int_payload(data)
             if channel_id is None:
                 return True
             offset_key = f"tv_schedule_offset_{channel_id}"
@@ -3092,11 +2981,11 @@ class Game(MenuAndSystemDelegatesMixin, AnimationMixin, PersistenceMixin, GameEn
 
         if action == "TV_PROGRAM_WATCH":
             tv_payload = cast(dict, data) if data else {}
-            channel_id = _parse_int_payload(tv_payload.get("channel", 1))
+            channel_id = parse_int_payload(tv_payload.get("channel", 1))
             if channel_id is None:
                 channel_id = 1
             program = self._tv_get_program(channel_id, self.time.minutes)
-            end = _parse_int_payload(program.get("end"))
+            end = parse_int_payload(program.get("end"))
             if end is None:
                 return True
             kind = str(program["kind"])
@@ -3244,7 +3133,7 @@ class Game(MenuAndSystemDelegatesMixin, AnimationMixin, PersistenceMixin, GameEn
             return True
 
         if action == "ITEM_INSPECT":
-            idx = _parse_int_payload(data)
+            idx = parse_int_payload(data)
             if idx is None:
                 return True
             self.menu_handler.inspect_item(idx)
@@ -3259,7 +3148,7 @@ class Game(MenuAndSystemDelegatesMixin, AnimationMixin, PersistenceMixin, GameEn
         if action == "CONTEXT_ITEM_TAKE":
             # Data is item index in world_items
             self.dialogue.close()
-            idx = _parse_int_payload(data)
+            idx = parse_int_payload(data)
             if idx is None:
                 return True
             if 0 <= idx < len(self.world_items):
@@ -3309,7 +3198,7 @@ class Game(MenuAndSystemDelegatesMixin, AnimationMixin, PersistenceMixin, GameEn
             self.dialogue.close()
             if data is None:
                 return True
-            mins = _parse_int_payload(data)
+            mins = parse_int_payload(data)
             if mins is None:
                 return True
             self.time.minutes += mins
@@ -3448,7 +3337,7 @@ class Game(MenuAndSystemDelegatesMixin, AnimationMixin, PersistenceMixin, GameEn
         if action == "WAIT":
             if data is None:
                 return True
-            mins = _parse_int_payload(data)
+            mins = parse_int_payload(data)
             if mins is None:
                 return True
             self.time.minutes += mins
@@ -3471,7 +3360,7 @@ class Game(MenuAndSystemDelegatesMixin, AnimationMixin, PersistenceMixin, GameEn
         if action == "DIVANO_REST":
             if data is None:
                 return True
-            mins = _parse_int_payload(data)
+            mins = parse_int_payload(data)
             if mins is None:
                 return True
             self.time.minutes += mins
@@ -3537,7 +3426,7 @@ class Game(MenuAndSystemDelegatesMixin, AnimationMixin, PersistenceMixin, GameEn
         if "SLEEP" in aliases:
             if data is None:
                 return True
-            hours = _parse_int_payload(data)
+            hours = parse_int_payload(data)
             if hours is None:
                 return True
             minutes_slept = hours * 60
@@ -3601,7 +3490,7 @@ class Game(MenuAndSystemDelegatesMixin, AnimationMixin, PersistenceMixin, GameEn
         if "PHONE_SAVE_SLOT" in aliases:
             if data is None:
                 return True
-            slot = _parse_int_payload(data)
+            slot = parse_int_payload(data)
             if slot is None:
                 return True
             existing = load_from_slot(slot)
@@ -3625,7 +3514,7 @@ class Game(MenuAndSystemDelegatesMixin, AnimationMixin, PersistenceMixin, GameEn
         if "PHONE_SAVE_CONFIRM" in aliases:
             if data is None:
                 return True
-            slot = _parse_int_payload(data)
+            slot = parse_int_payload(data)
             if slot is None:
                 return True
             self.dialogue.close()
@@ -3640,7 +3529,7 @@ class Game(MenuAndSystemDelegatesMixin, AnimationMixin, PersistenceMixin, GameEn
         if "PHONE_LOAD_CONFIRM" in aliases:
             if data is None:
                 return True
-            slot = _parse_int_payload(data)
+            slot = parse_int_payload(data)
             if slot is None:
                 return True
             self.dialogue.close()
@@ -3753,7 +3642,7 @@ class Game(MenuAndSystemDelegatesMixin, AnimationMixin, PersistenceMixin, GameEn
         if action == "THROW_BURNT_FOOD":
             if data is None:
                 return True
-            idx = _parse_int_payload(data)
+            idx = parse_int_payload(data)
             if idx is None:
                 return True
             if idx < 0 or idx >= len(self.fede.inventory):
@@ -3772,7 +3661,7 @@ class Game(MenuAndSystemDelegatesMixin, AnimationMixin, PersistenceMixin, GameEn
         if action == "FRIDGE_EAT":
             if data is None:
                 return True
-            idx = _parse_int_payload(data)
+            idx = parse_int_payload(data)
             if idx is None:
                 return True
             if idx < 0 or idx >= len(self.fridge.items):
@@ -3785,7 +3674,7 @@ class Game(MenuAndSystemDelegatesMixin, AnimationMixin, PersistenceMixin, GameEn
         if action == "PANTRY_EAT":
             if data is None:
                 return True
-            idx = _parse_int_payload(data)
+            idx = parse_int_payload(data)
             if idx is None:
                 return True
             if idx < 0 or idx >= len(self.pantry.items):
@@ -3891,7 +3780,7 @@ class Game(MenuAndSystemDelegatesMixin, AnimationMixin, PersistenceMixin, GameEn
         if action == "FRIDGE_EAT_ITEM":
             if data is None:
                 return True
-            idx = _parse_int_payload(data)
+            idx = parse_int_payload(data)
             if idx is None:
                 return True
             if idx < 0 or idx >= len(self.fridge.items):
@@ -3997,7 +3886,7 @@ class Game(MenuAndSystemDelegatesMixin, AnimationMixin, PersistenceMixin, GameEn
         if action == "FRIDGE_TAKE":
             if data is None:
                 return True
-            idx = _parse_int_payload(data)
+            idx = parse_int_payload(data)
             if idx is None:
                 return True
             if idx < 0 or idx >= len(self.fridge.items):
@@ -4011,7 +3900,7 @@ class Game(MenuAndSystemDelegatesMixin, AnimationMixin, PersistenceMixin, GameEn
         if action == "INVENTORY_STORE_FRIDGE":
             if data is None:
                 return True
-            idx = _parse_int_payload(data)
+            idx = parse_int_payload(data)
             if idx is None:
                 return True
             if idx < 0 or idx >= len(self.fede.inventory):

@@ -3,7 +3,12 @@ from typing import TYPE_CHECKING, Any, cast
 import pygame
 
 if TYPE_CHECKING:
-    from main import NearbyCandidate, NearbyItemCandidate, NearbyObjectCandidate
+    from main_types import (
+        NearbyCandidate,
+        NearbyItemCandidate,
+        NearbyNPCCandidate,
+        NearbyObjectCandidate,
+    )
 
 from models.game_events import Choice
 
@@ -95,7 +100,7 @@ def open_context_menu(game: Any, candidates: list["NearbyCandidate"]) -> None:
             item_idx = game.world_items.index(item) if item in game.world_items else -1
             choices.append(Choice(f"📦 Prendi: {item.name}", "CONTEXT_ITEM_TAKE", item_idx))
         else:
-            obj_id = cast("NearbyObjectCandidate", candidate)["id"]
+            obj_id = cast("NearbyObjectCandidate | NearbyNPCCandidate", candidate)["id"]
             action = action_labels.get(obj_id, "Interagisci")
             choices.append(Choice(action, "CONTEXT_INTERACT", obj_id))
 
